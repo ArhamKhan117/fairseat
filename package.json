@@ -1,0 +1,38 @@
+{
+  "name": "fairseat",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.7.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "verify": "tsx scripts/verify.ts",
+    "test": "node --import tsx --test packages/core/test/*.test.ts",
+    "e2e": "tsx scripts/e2e/core-flow.ts"
+  },
+  "dependencies": {
+    "@concordium/browser-wallet-api-helpers": "3.3.0",
+    "@concordium/web-sdk": "12.1.0",
+    "@fairseat/core": "workspace:*",
+    "@grpc/grpc-js": "1.14.3",
+    "@noble/curves": "1.9.7",
+    "@protobuf-ts/runtime-rpc": "2.11.1",
+    "@scure/bip39": "1.6.0",
+    "@x402/concordium": "2.33.0",
+    "@x402/core": "2.33.0",
+    "@x402/express": "2.33.0",
+    "@x402/fetch": "2.33.0",
+    "express": "5.1.0"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "@types/express": "5.0.3",
+    "@types/node": "22",
+    "esbuild": "0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "zod": "4.6.7"
+  },
+  "license": "MIT"
+}
