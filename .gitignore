@@ -1,0 +1,26 @@
+# Private notes, research and scratch (never commit)
+/internal/
+CLAUDE.local.md
+.env
+.env.*
+!.env.example
+
+# Dependencies and build output
+node_modules/
+target/
+dist/
+.next/
+*.log
+.DS_Store
+
+# Vercel local link
+.vercel/
+
+# Python caches (tools/make_readme_art.py)
+__pycache__/
+
+# Local Claude Code settings and preview config
+.claude/
+
+# Notes for coding agents working on this repository (kept private)
+CLAUDE.md
