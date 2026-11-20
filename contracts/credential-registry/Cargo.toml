@@ -1,0 +1,27 @@
+[package]
+name = "credential_registry"
+version = "0.1.0"
+edition = "2024"
+license = "MPL-2.0"
+authors = [ "Concordium <developers@concordium.com>" ]
+description = "CIS-4 credential registry for Fairseat. Based on Concordium's examples/credential-registry (MPL-2.0) from github.com/Concordium/concordium-rust-smart-contracts at commit a760ba0d."
+publish = false
+
+# Standalone crate, not part of any parent Cargo workspace.
+[workspace]
+resolver = "3"
+
+[dependencies]
+concordium-std = "=11.0.0"
+concordium-cis2 = "=7.0.1"
+
+[dev-dependencies]
+concordium-smart-contract-testing = "=5.0.0"
+concordium-std-derive = "=6.1.0"
+
+[lib]
+crate-type=["cdylib", "rlib"]
+
+[profile.release]
+opt-level = "s"
+codegen-units = 1
