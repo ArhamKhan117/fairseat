@@ -1,0 +1,6 @@
+{
+  "name": "Fairseat Test Euro",
+  "symbol": "FSEUR",
+  "decimals": 6,
+  "description": "Testnet-only stand-in for a euro stablecoin (EURR plays this role on mainnet), used to pay for Fairseat tickets over x402 with sponsored fees. It has no value and is never on mainnet. Concordium Trusted Agents Hackathon entry, December 2026."
+}
