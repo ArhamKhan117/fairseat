@@ -1,0 +1,21 @@
+{
+  "name": "@fairseat/core",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Shared Fairseat code: testnet client, keys, proofs, CIS-4 credentials and the drops contract client.",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@concordium/web-sdk": "12.1.0",
+    "@grpc/grpc-js": "1.14.3",
+    "@noble/curves": "1.9.7",
+    "@scure/bip39": "1.6.0",
+    "@x402/concordium": "2.33.0",
+    "@x402/core": "2.33.0",
+    "@x402/fetch": "2.33.0",
+    "express": "5.1.0"
+  }
+}
