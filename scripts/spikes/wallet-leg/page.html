@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fairseat wallet test</title>
+<style>
+  :root { --ink: #10201f; --muted: #5b6b69; --line: #d9d3c7; --paper: #f7f3ec; --card: #fffdf9; --teal: #0f3d3e; --ok: #1d6b3a; --bad: #a12a1f; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 4px; }
+  header img { width: 36px; height: 36px; border-radius: 9px; }
+  h1 { font-size: 22px; margin: 0; letter-spacing: -0.01em; }
+  .sub { color: var(--muted); margin: 4px 0 24px; }
+  .step { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin-bottom: 12px; }
+  .step h2 { font-size: 15px; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+  .step p { margin: 0 0 12px; color: var(--muted); font-size: 14px; }
+  .n { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--teal); color: #fff; font-size: 12px; font-weight: 600; }
+  button { font: inherit; font-weight: 600; background: var(--teal); color: #fff; border: 0; border-radius: 8px; padding: 8px 14px; cursor: pointer; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  button + button { margin-left: 8px; }
+  .out { margin-top: 10px; font: 12.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; word-break: break-all; }
+  .out:empty { display: none; }
+  .ok { color: var(--ok); }
+  .bad { color: var(--bad); }
+  a { color: var(--teal); }
+  .pill { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 99px; background: #e8efe9; color: var(--ok); }
+  .pill.warn { background: #f6e3e0; color: var(--bad); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img src="https://fairseat-indol.vercel.app/credentials/ticket-logo.png" alt="">
+    <h1>Fairseat wallet test</h1>
+  </header>
+  <p class="sub">Testnet only. Drives Concordium Wallet for Web for spikes 3 and 4 and the mandate consent. Every on-chain fee is paid by the Fairseat attestor or sponsor.</p>
+
+  <section class="step" id="s1">
+    <h2><span class="n">1</span> Connect the wallet <span id="net"></span></h2>
+    <p>Connects this page to Wallet for Web and checks that the wallet is on testnet.</p>
+    <button id="b1">Connect</button>
+    <div class="out" id="o1"></div>
+  </section>
+
+  <section class="step" id="s2">
+    <h2><span class="n">2</span> Prove enrolment (V1)</h2>
+    <p>Age 18+, residence in DK, SE, NO, FI or IS, and a one-time reveal of document issuer and number. The request and the audit record are anchored on chain; the attestor keeps only the fan key. "Account proof" asks the wallet to prove from the connected account, so the proven account is the one that owns the agent.</p>
+    <button id="b2" disabled>Request proof</button>
+    <button id="b2a" disabled>Request account proof</button>
+    <div class="out" id="o2"></div>
+  </section>
+
+  <section class="step" id="s7">
+    <h2><span class="n">2b</span> Approve the agent's mandate</h2>
+    <p>Freja's account sends a register-data transaction holding the hash of a mandate for her agent (event DEMO-DK-SE-2026-12, at most 2 tickets, at most 50 EUDemo, 14 days). The Fairseat sponsor pays the fee.</p>
+    <button id="b7" disabled>Approve mandate</button>
+    <div class="out" id="o7"></div>
+  </section>
+
+  <section class="step" id="s3">
+    <h2><span class="n">3</span> Add a ticket credential</h2>
+    <p>The wallet makes a fresh holder key; the attestor registers ticket T-W001 for it in the CIS-4 registry and signs the attribute commitments.</p>
+    <button id="b3" disabled>Add ticket</button>
+    <div class="out" id="o3"></div>
+  </section>
+
+  <section class="step" id="s4">
+    <h2><span class="n">4</span> Prove the ticket</h2>
+    <p>Proves the ticket is for event DEMO-DK-SE-2026-12 and reveals the tier, checked by Concordium's hosted verifier.</p>
+    <button id="b4" disabled>Prove ticket</button>
+    <div class="out" id="o4"></div>
+  </section>
+
+  <section class="step" id="s5">
+    <h2><span class="n">5</span> Admit at the door</h2>
+    <p>The issuer revokes the ticket with reason "admitted".</p>
+    <button id="b5" disabled>Admit</button>
+    <div class="out" id="o5"></div>
+  </section>
+
+  <section class="step" id="s6">
+    <h2><span class="n">6</span> Try the admitted ticket again</h2>
+    <p>A proof of a revoked ticket must be refused, either by the wallet or by the verifier. This step can be repeated.</p>
+    <button id="b6" disabled>Prove again</button>
+    <div class="out" id="o6"></div>
+  </section>
+</main>
+<script src="/sdk.js"></script>
+<script>
+  const $ = (id) => document.getElementById(id);
+  const big = (k, v) => (typeof v === 'bigint' ? v.toString() : v);
+  const revive = (k, v) => (v && typeof v === 'object' && typeof v.$bigint === 'string' && Object.keys(v).length === 1 ? BigInt(v.$bigint) : v);
+  let api, account, cfg, holderPk;
+
+  function out(id, html, cls) { const el = $(id); el.innerHTML += `<div class="${cls || ''}">${html}</div>`; }
+  const link = (url, text) => `<a href="${url}" target="_blank" rel="noopener">${text}</a>`;
+  async function post(url, body) {
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body ?? {}, big) });
+    const j = await r.json();
+    if (!r.ok && !('hostedStatus' in j)) throw new Error(j.error || `HTTP ${r.status}`);
+    return j;
+  }
+  async function detect(timeout = 5000) {
+    const t0 = Date.now();
+    while (!window.concordium) { if (Date.now() - t0 > timeout) throw new Error('Wallet for Web not found in this browser'); await new Promise((r) => setTimeout(r, 100)); }
+    return window.concordium;
+  }
+  function guard(btn, id, fn) {
+    $(btn).onclick = async () => {
+      $(btn).disabled = true;
+      try { await fn(); } catch (e) { out(id, `Error: ${e.message || e}`, 'bad'); $(btn).disabled = false; }
+    };
+  }
+
+  guard('b1', 'o1', async () => {
+    cfg = await (await fetch('/api/config')).json();
+    api = await detect();
+    account = await api.connect();
+    const chain = await api.getSelectedChain();
+    const onTestnet = String(chain).toLowerCase() === cfg.genesisHash;
+    $('net').innerHTML = onTestnet ? '<span class="pill">testnet</span>' : '<span class="pill warn">not testnet</span>';
+    out('o1', `Connected account ${account}`, 'ok');
+    if (!onTestnet) throw new Error(`Wallet is on chain ${chain}; switch it to Testnet`);
+    for (const b of ['b2', 'b2a', 'b3', 'b4', 'b6', 'b7']) $(b).disabled = false;
+  });
+
+  async function enrol(mode) {
+    out('o2', `Anchoring the ${mode === 'account' ? 'account-only ' : ''}request (about 10 s)...`);
+    const r = await post('/api/v1/request', { account, mode });
+    out('o2', `Request anchored: ${link(r.link, r.vraTx.slice(0, 16) + '...')}. Approve the proof in the wallet.`);
+    const vp = await api.requestVerifiablePresentationV1(r.request);
+    out('o2', 'Presentation received; verifying and anchoring the audit record...');
+    const v = await post('/api/v1/verify', { id: r.id, presentation: JSON.parse(JSON.stringify(vp, big)) });
+    out('o2', `Verified (${v.kind} proof). Audit anchor: ${link(v.link, v.vaaTx.slice(0, 16) + '...')}`, 'ok');
+    out('o2', `Fan key ${v.fanKeyPrefix}... ${v.matchesHeadlessFanA ? 'equals the key derived headlessly for Freja' : 'does NOT match Freja (different identity?)'}`, v.matchesHeadlessFanA ? 'ok' : 'bad');
+  }
+  guard('b2', 'o2', () => enrol('any'));
+  guard('b2a', 'o2', () => enrol('account'));
+
+  guard('b7', 'o7', async () => {
+    const r = await fetch('/api/consent/prepare', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ account }) });
+    if (!r.ok) throw new Error((await r.json()).error);
+    const p = JSON.parse(await r.text(), revive);
+    out('o7', `Mandate hash ${p.mandateHash.slice(0, 16)}... (sponsor already signed). Approve the transaction in the wallet.`);
+    const tx = window.fairseatSdk.signableFromJSON(p.tx);
+    const txHash = await api.sendSponsoredTransaction(account, tx);
+    out('o7', `Submitted ${txHash.slice(0, 16)}...; waiting for finalization...`);
+    const c = await post('/api/consent/check', { id: p.id, txHash });
+    out('o7', `Consent anchored: ${link(c.link, c.txHash.slice(0, 16) + '...')}; sent by Freja: ${c.sentByFan}; data matches: ${c.dataMatches}; fee paid by sponsor ${String(c.sponsor?.sponsor ?? c.sponsor).slice(0, 8)}...`, c.sentByFan && c.dataMatches ? 'ok' : 'bad');
+  });
+
+  guard('b3', 'o3', async () => {
+    const ticketId = 'T-W001';
+    const offer = await (await fetch(`/api/cis4/offer?ticketId=${ticketId}`)).json();
+    for (const k of offer.integerAttributes) offer.credential.credentialSubject.attributes[k] = BigInt(offer.credential.credentialSubject.attributes[k]);
+    out('o3', 'Approve adding the ticket in the wallet.');
+    const did = await api.addWeb3IdCredential(offer.credential, offer.metadataUrl, async (holderDid) => {
+      out('o3', `Wallet holder key ${holderDid.split(':').pop().slice(0, 16)}...; registering on chain (about 10 s)...`);
+      const r = await post('/api/cis4/issue', { did: holderDid, ticketId });
+      holderPk = r.holderPk;
+      out('o3', `Registered: ${link(r.link, r.registerTx.slice(0, 16) + '...')}`);
+      return { randomness: r.randomness, proof: r.proof };
+    });
+    out('o3', `Ticket ${ticketId} added to the wallet as ${did.slice(0, 40)}...`, 'ok');
+    $('b4').disabled = false;
+  });
+
+  async function proveTicket(id) {
+    const c = await post('/api/cis4/challenge');
+    const statements = [{
+      idQualifier: { type: 'sci', issuers: [{ index: BigInt(c.registry.index), subindex: BigInt(c.registry.subindex), __type: 'ccd_contract_address' }] },
+      statement: c.statement,
+    }];
+    out(id, 'Approve the ticket proof in the wallet.');
+    const vp = await api.requestVerifiablePresentation(c.challenge, statements);
+    const v = await post('/api/cis4/verify', { challenge: c.challenge, presentation: vp.toString() });
+    holderPk = holderPk || v.holderPk;
+    return v;
+  }
+
+  guard('b4', 'o4', async () => {
+    const v = await proveTicket('o4');
+    out('o4', `Hosted verifier HTTP ${v.hostedStatus}: ${v.hostedBody}`, v.hostedStatus === 200 ? 'ok' : 'bad');
+    if (v.hostedStatus === 200) $('b5').disabled = false;
+  });
+
+  guard('b5', 'o5', async () => {
+    out('o5', 'Revoking with reason "admitted" (about 10 s)...');
+    const r = await post('/api/cis4/revoke', { holderPk });
+    out('o5', `Revoked: ${link(r.link, r.tx.slice(0, 16) + '...')}; on-chain status ${JSON.stringify(r.status)}`, 'ok');
+    $('b6').disabled = false;
+  });
+
+  $('b6').onclick = async () => {
+    $('b6').disabled = true;
+    try {
+      const v = await proveTicket('o6');
+      out('o6', `Wallet produced a proof; hosted verifier HTTP ${v.hostedStatus}: ${v.hostedBody}`, v.hostedStatus === 200 ? 'bad' : 'ok');
+    } catch (e) {
+      out('o6', `No proof from the wallet: ${e.message || e}`);
+    } finally {
+      $('b6').disabled = false;
+    }
+  };
+</script>
+</body>
+</html>
