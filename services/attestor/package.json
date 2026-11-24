@@ -1,0 +1,16 @@
+{
+  "name": "@fairseat/attestor",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Fairseat attestor: private V1 enrolment, organiser-scoped fan id, mandate consent and Fan Pass issuance.",
+  "scripts": {
+    "start": "tsx src/server.ts"
+  },
+  "dependencies": {
+    "@concordium/web-sdk": "12.1.0",
+    "@fairseat/core": "workspace:*",
+    "express": "5.1.0"
+  }
+}
