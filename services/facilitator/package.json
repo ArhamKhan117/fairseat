@@ -1,0 +1,14 @@
+{
+  "name": "@fairseat/facilitator",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Fairseat x402 facilitator: verifies and settles exact-scheme payments on Concordium; the sponsor account pays the CCD fee.",
+  "scripts": {
+    "start": "tsx src/server.ts"
+  },
+  "dependencies": {
+    "@fairseat/core": "workspace:*"
+  }
+}
