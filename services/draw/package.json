@@ -1,0 +1,15 @@
+{
+  "name": "@fairseat/draw",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "description": "Fairseat draw service: commit to a secret before a drop opens, reveal it with the first finalized block after entries close.",
+  "scripts": {
+    "start": "tsx src/server.ts"
+  },
+  "dependencies": {
+    "@concordium/web-sdk": "12.1.0",
+    "@fairseat/core": "workspace:*"
+  }
+}
