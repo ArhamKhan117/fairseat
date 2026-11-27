@@ -1,0 +1,70 @@
+{
+  "name": "Fairseat fan agent (Mads, demo fan)",
+  "description": "Buyer agent acting for one verified fan on Concordium testnet. It enters Fairseat ticket drops and pays for tickets only within the purchase mandate its fan approved, and only after checking the seller agent's badge and owner.",
+  "url": "https://fairseat-indol.vercel.app/agents/fan-b/card-v1.json",
+  "version": "1.0.1",
+  "defaultInputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "authentication": {
+    "schemes": []
+  },
+  "skills": [
+    {
+      "id": "find-drops",
+      "name": "Find drops",
+      "description": "Finds open drops whose rules the fan meets.",
+      "tags": [
+        "tickets"
+      ]
+    },
+    {
+      "id": "buy-tickets",
+      "name": "Buy tickets",
+      "description": "Enters draws and pays for won tickets within the fan's mandate.",
+      "tags": [
+        "tickets",
+        "x402"
+      ]
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "Verified by Concordium badge - on-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": null,
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:4Qa8aArrUCazC4MgStzEVAdJWc6q4MBduR6D2RTY3grUXpuSxy"
+          },
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:4UaWjeXBgg31nkMyQxZER69RDM33nm5ksZrCX329FQLJz7kEfZ",
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/4Qa8aArrUCazC4MgStzEVAdJWc6q4MBduR6D2RTY3grUXpuSxy",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      }
+    ]
+  },
+  "provider": {
+    "organization": "Fairseat demo fan (testnet)",
+    "url": "https://fairseat-indol.vercel.app"
+  },
+  "documentationUrl": "https://fairseat-indol.vercel.app"
+}
