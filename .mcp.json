@@ -1,0 +1,22 @@
+{
+  "mcpServers": {
+    "fairseat-fan": {
+      "command": "npx",
+      "args": [
+        "tsx",
+        "agents/fan-agent/src/server.ts"
+      ],
+      "env": {
+        "FAIRSEAT_AGENT_ROLE": "fan_a_agent",
+        "FAIRSEAT_AGENT_TOKEN": "1660",
+        "FAIRSEAT_BOX_OFFICE_URL": "https://box.34-88-206-175.sslip.io",
+        "FAIRSEAT_ATTESTOR_URL": "https://attestor.34-88-206-175.sslip.io",
+        "FAIRSEAT_LAST_CALL_URL": "https://lastcall.34-88-206-175.sslip.io"
+      }
+    },
+    "concordium-agent-registry": {
+      "type": "http",
+      "url": "https://agent-registry-mcp.concordium.com/mcp"
+    }
+  }
+}
