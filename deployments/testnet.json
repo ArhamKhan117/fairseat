@@ -1,0 +1,63 @@
+{
+  "network": "testnet",
+  "drops": {
+    "index": "13274",
+    "subindex": "0",
+    "moduleRef": "68e4dd84255b4027318b5c140e7fa8338e5e85715241085953739e0762157943",
+    "version": "3.0.0",
+    "deployTx": "0a4ade9d2b1d3347b650275b78e8c705590f1d728173353919133fb61f05dc9a",
+    "initTx": "fb14f98ddbab6c93d81880ef0d63072b598f1996ab094e214782c4d2ffda72e0",
+    "sourceLink": "https://raw.githubusercontent.com/ArhamKhan117/fairseat/main/contracts/drops/verifiable/fairseat_drops-3.0.0.tar"
+  },
+  "fanPassRegistry": {
+    "index": "13213",
+    "subindex": "0",
+    "moduleRef": "ea79b74f461fc2539e6fc90691be22b22f1108546a610b1ba086d917ebbc8cf3",
+    "initTx": "cd8d72356a140a9373e0c04f6dc33431be3c4029ed9bda39e8f80544d7fb8c9d"
+  },
+  "agents": {
+    "boxOffice": {
+      "token": 1659,
+      "badge": "JyP9WD3uuaq55YXnzeWag"
+    },
+    "freja": {
+      "token": 1660,
+      "badge": "JyP9WE9PqcKzufmZPuEYn"
+    },
+    "frejaSecond": {
+      "token": 1677,
+      "badge": "JyP9WYkag3on1nor68wbz"
+    },
+    "mads": {
+      "token": 1676,
+      "badge": "JyP9WXf6k2JrBfa6woZD4"
+    },
+    "lastCall": {
+      "token": 1678,
+      "badge": "JyP9WZr4c5Jhqv3gzSZpG"
+    }
+  },
+  "paymentToken": "EUDemo",
+  "previousDrops": [
+    {
+      "index": "13272",
+      "subindex": "0",
+      "moduleRef": "b79be0b49dee3c3d911de5572d990a803cc5ed8a64365b91d946d75e240f1ed3",
+      "version": "2.0.0",
+      "deployTx": "904afadb46067a98ed5bcfa4ae77d6976cddbd4361c4d676492732b5da9eff89",
+      "initTx": "ca4a0886f3de8ee3a0a546ba410ba9c4ce40f7ca8d7d2549e9722198217040c3",
+      "sourceLink": "https://raw.githubusercontent.com/ArhamKhan117/fairseat/main/contracts/drops/verifiable/fairseat_drops-2.0.0.tar",
+      "retired": "replaced by 3.0.0 on 2026-12-07 (paged draw, 100,000 entries per drop); drops 0 to 11 stay readable here"
+    },
+    {
+      "index": "13214",
+      "subindex": "0",
+      "moduleRef": "101f39a0e5b97cd0e62d8d34c2deab90f5b651d0933909d9009917d9d0e4ffcc",
+      "deployTx": "eeab79adb233f661d0f57232c924481999c1d027cad59d71a0eb939de9d612d8",
+      "initTx": "f300ced085c48532424228e78918e4accbd4f1ef11bf93f622e1833ca869111d",
+      "sourceLink": "https://raw.githubusercontent.com/ArhamKhan117/fairseat/main/contracts/drops/verifiable/fairseat_drops-1.0.0.tar",
+      "version": "1.0.0",
+      "retired": "replaced by 2.0.0 on 2026-12-07 (per-organiser payment hashes, lapsing allocations, reveal deadline); drops 0 to 12 stay readable here"
+    }
+  ]
+}
