@@ -1,0 +1,85 @@
+{
+  "name": "Fairseat Box Office (demo organiser)",
+  "description": "Seller agent for a demo event organiser on Concordium testnet. It sells tickets for Fairseat drops: it checks the buyer agent badge, the fan's Fan Pass proof and purchase mandate, allocates seats by a verifiable draw, and takes x402 payments in a stablecoin straight to the organiser's account.",
+  "url": "https://fairseat-indol.vercel.app/agents/box-office/card-v2.json",
+  "version": "1.0.2",
+  "defaultInputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "authentication": {
+    "schemes": []
+  },
+  "skills": [
+    {
+      "id": "drop-terms",
+      "name": "Drop terms",
+      "description": "Returns the anchored terms of a ticket drop: price, allowance per fan, age and residence rules, draw time.",
+      "tags": [
+        "tickets"
+      ]
+    },
+    {
+      "id": "enter-drop",
+      "name": "Enter drop",
+      "description": "Accepts one draw entry per verified fan from a badged buyer agent acting within a mandate.",
+      "tags": [
+        "tickets",
+        "draw"
+      ]
+    },
+    {
+      "id": "pay-tickets",
+      "name": "Pay for tickets",
+      "description": "Takes an x402 payment for a reserved allocation and records the ticket.",
+      "tags": [
+        "tickets",
+        "x402"
+      ]
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "Verified by Concordium badge - on-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9WD3uuaq55YXnzeWag",
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3sFiUMxKZR9b3LugDR6K6Nt75jvYodURMkXaFvzja6barHcCJ1"
+          },
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:4YpJDo9GnJAf4DzEEqSaKtvbvM84Zay9gwvjLgSCkonkyDGYVD",
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9WD3uuaq55YXnzeWag",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      }
+    ]
+  },
+  "provider": {
+    "organization": "Fairseat demo organiser (testnet)",
+    "url": "https://fairseat-indol.vercel.app"
+  },
+  "documentationUrl": "https://fairseat-indol.vercel.app",
+  "registrations": [
+    {
+      "agentId": 1659,
+      "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0"
+    }
+  ]
+}
