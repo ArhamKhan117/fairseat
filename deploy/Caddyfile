@@ -1,0 +1,13 @@
+# Public endpoints; the facilitator stays on the internal network.
+box.{$FAIRSEAT_HOST} {
+	reverse_proxy box-office:7102
+}
+attestor.{$FAIRSEAT_HOST} {
+	reverse_proxy attestor:7101
+}
+lastcall.{$FAIRSEAT_HOST} {
+	reverse_proxy last-call:7104
+}
+draw.{$FAIRSEAT_HOST} {
+	reverse_proxy draw:7103
+}
