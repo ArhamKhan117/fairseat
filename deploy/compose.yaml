@@ -1,0 +1,73 @@
+# Fairseat on one VM: four services behind Caddy (automatic HTTPS). Each service gets only its own secrets file and its
+# own data volume, so no seller can read the draw service's unrevealed secrets or another service's database.
+# Logs rotate (5 files of 10 MB per container), so months of uptime cannot fill the disk.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: 10m, max-file: "5" }
+services:
+  facilitator:
+    build: { context: .., dockerfile: deploy/Dockerfile }
+    image: fairseat-services
+    command: ["npx", "tsx", "services/facilitator/src/server.ts"]
+    env_file: [secrets/facilitator.env]
+    volumes: [facilitator-data:/data]
+    restart: unless-stopped
+    logging: *logging
+  attestor:
+    image: fairseat-services
+    command: ["npx", "tsx", "services/attestor/src/server.ts"]
+    env_file: [secrets/common.env, secrets/attestor.env]
+    volumes: [attestor-data:/data]
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [facilitator]
+  box-office:
+    image: fairseat-services
+    command: ["npx", "tsx", "services/box-office/src/server.ts"]
+    env_file: [secrets/common.env, secrets/box-office.env]
+    environment:
+      FAIRSEAT_FACILITATOR_URL: http://facilitator:7100
+    volumes: [box-office-data:/data]
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [facilitator]
+  last-call:
+    image: fairseat-services
+    command: ["npx", "tsx", "services/box-office/src/server.ts"]
+    env_file: [secrets/common.env, secrets/last-call.env]
+    environment:
+      FAIRSEAT_FACILITATOR_URL: http://facilitator:7100
+      FAIRSEAT_OPERATOR_ROLE: last_call
+      FAIRSEAT_SELLER_NAME: last-call
+      FAIRSEAT_BOX_OFFICE_TOKEN: "1678"
+      FAIRSEAT_BOX_OFFICE_DB: last-call
+      BOX_OFFICE_PORT: "7104"
+    volumes: [last-call-data:/data]
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [facilitator]
+  draw:
+    image: fairseat-services
+    command: ["npx", "tsx", "services/draw/src/server.ts"]
+    env_file: [secrets/common.env, secrets/draw.env]
+    volumes: [draw-data:/data]
+    restart: unless-stopped
+    logging: *logging
+  caddy:
+    image: caddy:2.10.2
+    ports: ["80:80", "443:443"]
+    environment:
+      FAIRSEAT_HOST: ${FAIRSEAT_HOST}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+    restart: unless-stopped
+    logging: *logging
+    depends_on: [attestor, box-office, last-call, draw]
+volumes:
+  facilitator-data:
+  attestor-data:
+  box-office-data:
+  last-call-data:
+  draw-data:
+  caddy-data:
