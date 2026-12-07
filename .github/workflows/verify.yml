@@ -1,0 +1,41 @@
+# Runs every test that needs no keys and no network: type check, TypeScript unit tests, the web build,
+# the drops contract and credential registry tests, and the Web3 ID issuer CLI tests.
+# The chain checks (agents, draws, reconcile) run with `pnpm verify` against testnet.
+name: verify
+on:
+  push:
+  pull_request:
+jobs:
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: npx tsc -p .
+      - run: pnpm test
+      - run: pnpm --filter @fairseat/web build
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32v1-none
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            contracts/drops
+            contracts/credential-registry
+            tools/web3id-issuer
+      - run: cargo install cargo-concordium --version 5.0.0 --locked
+      - run: cargo concordium test
+        working-directory: contracts/drops
+      - run: cargo concordium test
+        working-directory: contracts/credential-registry
+      - run: cargo test --release
+        working-directory: tools/web3id-issuer
