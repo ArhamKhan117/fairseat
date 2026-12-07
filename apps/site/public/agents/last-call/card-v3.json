@@ -1,0 +1,75 @@
+{
+  "name": "Fairseat Last Call (demo organiser)",
+  "description": "Last-minute seller agent for a demo event organiser on Concordium testnet. It sells only the seats a Fairseat drop left unsold, through a short follow-on draw open only to Fan Pass holders, and takes x402 payments straight to the organiser's account.",
+  "url": "https://fairseat-indol.vercel.app/agents/last-call/card-v3.json",
+  "version": "1.0.3",
+  "defaultInputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "text/markdown",
+    "application/json"
+  ],
+  "authentication": {
+    "schemes": []
+  },
+  "skills": [
+    {
+      "id": "last-call",
+      "name": "Last call",
+      "description": "Sells leftover seats to Fan Pass holders through a short draw.",
+      "tags": [
+        "tickets",
+        "x402"
+      ]
+    }
+  ],
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "extensions": [
+      {
+        "uri": "https://docs.concordium.com/a2a-extensions/concordium-badge/v1",
+        "description": "Verified by Concordium badge - on-chain agent identity in a CIS-8004 registry",
+        "required": false,
+        "params": {
+          "tokenAddress": "ccd:4221332d34e1694168c2a0c0b3fd0f27/cis-2:JyP9WZr4c5Jhqv3gzSZpG",
+          "owner": {
+            "account": "ccd:4221332d34e1694168c2a0c0b3fd0f27:3sFiUMxKZR9b3LugDR6K6Nt75jvYodURMkXaFvzja6barHcCJ1"
+          },
+          "agentWallet": "ccd:4221332d34e1694168c2a0c0b3fd0f27:4ohzSF3MHnyjr9KUC5QnAdL7WWsJ3F3AwZCzqigPUSDx2actif",
+          "contracts": {
+            "cis8004": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0",
+            "cis8": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12801.0"
+          },
+          "services": {
+            "a2a": "https://lastcall.34-88-206-175.sslip.io/a2a",
+            "http": "https://lastcall.34-88-206-175.sslip.io",
+            "x402": "https://lastcall.34-88-206-175.sslip.io/reservations/{reservationId}/pay",
+            "web": "https://fairseat-app.vercel.app",
+            "docs": "https://github.com/ArhamKhan117/fairseat/blob/main/AGENTS.md"
+          },
+          "verify": "Resolve tokenAddress via CIS-8004 agent_of; confirm owner + status=Active + card SHA-256 == metadata_hash.",
+          "verification": {
+            "service": "Concordium Agent Registry",
+            "verifyUrl": "https://agent-registry-mcp.concordium.com/v1/badge-check/JyP9WZr4c5Jhqv3gzSZpG",
+            "mcp": "https://agent-registry-mcp.concordium.com/mcp",
+            "docs": "https://docs.concordium.com/en/mainnet/technical-reference/agent-registry/concordium-badge.html"
+          }
+        }
+      }
+    ]
+  },
+  "provider": {
+    "organization": "Fairseat demo organiser (testnet)",
+    "url": "https://fairseat-indol.vercel.app"
+  },
+  "documentationUrl": "https://fairseat-indol.vercel.app",
+  "registrations": [
+    {
+      "agentId": 1678,
+      "agentRegistry": "ccd:4221332d34e1694168c2a0c0b3fd0f27:12802.0"
+    }
+  ]
+}
