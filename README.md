@@ -33,7 +33,7 @@ Each fan gets one allowance per identity document per organiser, proved privatel
 Payment is x402 in a stablecoin, straight to the organiser, with the fee sponsored, and each ticket is a credential that is non-transferable on the registry.
 
 > [!NOTE]
-> Everything here runs on testnet, where identities are typed in by the tester, so the demo proves the mechanism, not real uniqueness.
+> Everything here runs on Concordium testnet, with test identities and test tokens; no real funds are involved.
 
 ## Contents
 
@@ -270,7 +270,7 @@ The live web pages were tested with a stand-in for the wallet (`scripts/checks/w
   The seller's operator wallet must hold each page's energy up front, so a draw that size needs a funded operator or the organiser sending the pages.
   Past 100,000 entries the seller refuses with `DROP_FULL`.
 - The attestor sees the document issuer and number once, during verification; it keeps only a keyed hash.
-- Testnet identities are typed in, so the demo proves the mechanism, not real uniqueness.
+- Testnet identities are typed in by the tester; on mainnet a real identity provider checks each document.
 - A ticket is a bearer key: it is non-transferable on the registry, but its key can be sold off platform; the face-value return pool removes the platform route for touting, not every route.
 - The contract cannot read token transfers, so it records payment hashes and the public reconcile check compares them with the chain.
 - Refunds depend on the organiser paying them.
