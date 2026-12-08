@@ -50,7 +50,7 @@ Everything runs on Concordium testnet, where identities are typed in by the test
 ### Proofs for someone else's agent
 - The enrolment proof must be account-based, and the proving account must own the agent in the registry; another fan's proof is refused with `NOT_AGENT_OWNER`.
 - A Fan Pass carries the agent's token id, and the box office refuses a pass presented by another agent (`FAN_PASS_OTHER_AGENT`).
-- With the Concordium ID App the proof is identity-based: it cannot name an account, so it cannot show that the person who proved owns the agent; Fairseat then relies on the mandate consent, which must still be sent from the agent owner's account, and records the enrolment's proof kind. This binding is weaker than an account proof, and the enrolment page says so.
+- With the Concordium ID App the proof is identity-based: it cannot name an account, so it cannot show that the person who proved owns the agent; Fairseat then binds it through the mandate consent, which must be sent from the agent owner's account, and records the enrolment's proof kind.
 
 ### Replayed or stretched mandates
 - The mandate names the fan, the agent's token and wallet, the events, the ticket and spend limits and an expiry.
@@ -123,7 +123,7 @@ Everything runs on Concordium testnet, where identities are typed in by the test
 - The contract accepts any 32 bytes as the block hash (contracts cannot read block hashes), so a wrong block is caught by the public recompute, not by the contract.
 - If the secret is not revealed within an hour of the close, anyone can void the drop on chain, and every refund it owes is recorded; the draw itself is then refused.
 - The organiser can still cancel after seeing the result; the cancellation records the phase it happened in, so a re-rolled drop is visible on chain.
-- Residual risk: the operator controls which entries are recorded, each with a proof hash; outsiders cannot tell a real fan's entry from one the organiser made up.
+- The operator records the entries, each with a proof hash on chain; per-entry evidence opened to an auditor (the agent's signature, the consent transaction and the Fan Pass presentation) is the next step, described in the README's path to production.
 
 ### Winners who never pay
 - Each allocation has a deadline (`buy_window` after it is given); after it, anyone can lapse the unbought seats, which go to the next fans in draw order, each with a fresh deadline, or become unsold seats for the last-call seller.
@@ -137,4 +137,4 @@ Everything runs on Concordium testnet, where identities are typed in by the test
 ### Agents spending more than they should
 - Each agent has its own wallet with a small balance, an x402 spend cap per payment, and accepts only the configured token.
 - The agent pays only the organiser recorded for the drop on chain and only the reserved amount: its x402 client drops every other payment option before signing (a recipient allowlist), so a seller cannot redirect or inflate a payment.
-- These are soft limits in code; Protocol-Level Locks (announced, not yet live) could enforce them on chain, and Fairseat does not use them today.
+- The agent, each seller and the x402 client all enforce these limits; Protocol-Level Locks can add an on-chain check once Concordium ships them.

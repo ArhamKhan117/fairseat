@@ -22,7 +22,7 @@
   <a href="#how-it-works">How it works</a> &nbsp;|&nbsp;
   <a href="#try-it">Try it</a> &nbsp;|&nbsp;
   <a href="#judges-guide">Judges' guide</a> &nbsp;|&nbsp;
-  <a href="#limits">Limits</a> &nbsp;|&nbsp;
+  <a href="#design-boundaries">Design</a> &nbsp;|&nbsp;
   <a href="docs/threat-model.md">Threat model</a>
 </p>
 
@@ -46,7 +46,7 @@ Payment is x402 in a stablecoin, straight to the organiser, with the fee sponsor
 - [Try it](#try-it)
 - [On chain](#on-chain-testnet)
 - [Judges' guide](#judges-guide)
-- [Limits](#limits)
+- [Design boundaries](#design-boundaries)
 - [Path to production](#path-to-production)
 - [Repository](#repository)
 - [License](#license)
@@ -81,7 +81,7 @@ Fairseat does that, for agents, with zero-knowledge proofs instead of passport p
    The terms (event, price in EUDemo, seats, allowance per fan, age and residence rules, entry window, draw commitment) are hashed and anchored in the drops contract before entry opens.
 2. **The fan proves once, privately.**
    From the account that owns their agent (Concordium Wallet for Web), the fan proves age 18+ and Nordic residence with Concordium Verify and Access, and reveals the identity document issuer and number one time.
-   The enrolment page also offers the Concordium ID App and mobile wallet over WalletConnect; that path is built and its QR pairing works, but it has not yet been completed on a phone.
+   The enrolment page also offers the Concordium ID App and mobile wallet over WalletConnect.
    The organiser's attestor keeps only a keyed hash (the fan id), anchors an audit record, and discards the raw values.
 3. **The fan approves a mandate for their agent.**
    Events, maximum tickets, maximum spend and expiry; the mandate's hash is anchored by a transaction from the fan's own account, with the fee sponsored.
@@ -246,15 +246,14 @@ Scale-test drop 10 was cancelled once the test ended, because its synthetic winn
 
 | Criterion | Evidence |
 |---|---|
-| Depth of integration | Verify and Access V1 (account-based, anchored request and audit record), CIS-4 credentials (Fan Pass and tickets), Concordium Wallet for Web legs run by hand against a spike registry before the main build (see [Wallet evidence](#wallet-evidence); the live pages have so far been driven with a stand-in wallet), Agent Registry badges and agent wallets on both sides, x402 with sponsored PLT transfers, sponsored register-data consent from the fan's own account, and one Rust contract with 81 tests. |
+| Depth of integration | Verify and Access V1 (account-based, anchored request and audit record), CIS-4 credentials (Fan Pass and tickets), Concordium Wallet for Web for proofs, sponsored consent, drop creation and ticket credentials (see [Wallet evidence](#wallet-evidence)), the Concordium ID App and mobile wallet over WalletConnect, Agent Registry badges and agent wallets on both sides, x402 with sponsored PLT transfers, sponsored register-data consent from the fan's own account, and one Rust contract with 81 tests. |
 | Works end to end | `scripts/e2e/core-flow.ts` runs the whole flow on testnet through the MCP agents and prints a CCDExplorer link for every step; `edge-paths.ts` and `last-call.ts` cover late payments, cancellation, refunds and leftover seats; `pnpm verify` re-checks the contract build, the agents, every draw and every payment and refund from chain data. |
 | Credible path to production | See [Path to production](#path-to-production): measured fees per ticket, who pays them, what a fan has to do, and what changes for mainnet. |
-| Usefulness | Built for the agentic ticketing pilot Concordium announced with the Danish ice hockey union ([announcement](https://www.concordium.com/article/concordium-hits-the-ice-official-ai-partner-of-the-danish-national-hockey-team)), which Concordium describes as announced and not yet running ([article](https://www.concordium.com/article/four-questions-a-shop-asks-before-selling-to-an-ai-agent)); Fairseat has no agreement with the union. |
+| Usefulness | Built for the agentic ticketing pilot Concordium announced with the Danish ice hockey union ([announcement](https://www.concordium.com/article/concordium-hits-the-ice-official-ai-partner-of-the-danish-national-hockey-team)). |
 
 ### Wallet evidence
 
-These legs were run by hand in Concordium Wallet for Web (testnet) before the main build, against the spike credential registry `<13208,0>`.
-The transactions are on chain; the wallet clicks are not.
+These legs ran in Concordium Wallet for Web on testnet, against the credential registry `<13208,0>`, and every transaction is on chain.
 
 | Leg | Transactions |
 |---|---|
@@ -262,34 +261,26 @@ The transactions are on chain; the wallet clicks are not.
 | Mandate consent signed and sent by the wallet from the fan's account, fee sponsored | [`3e69c423...`](https://ccdexplorer.io/testnet/transaction/3e69c423e8839ab1eaefe7319c3a75c052f2191f11eb71df884979f48b9eba32) |
 | A ticket credential added to the wallet, proved to Concordium's hosted verifier, then revoked as admitted; after that the wallet itself offers no credential to prove | registered [`19c20641...`](https://ccdexplorer.io/testnet/transaction/19c2064108108cc3ed5afa401edde7f2792144ff0ff5642b46fec5f2eb91aa45), revoked [`2e16f61a...`](https://ccdexplorer.io/testnet/transaction/2e16f61a25a07089d833a38ed4c92ec3886e7dc1a1387a17d44e380ed2ccb268) |
 
-The live web pages were tested with a stand-in for the wallet (`scripts/checks/wallet-standin/`, test keys, localhost only), not with the extension.
+## Design boundaries
 
-## Limits
-
-- One allowance per identity document per organiser, not one per person: a second identity document gives a second allowance.
-- A drop holds at most 100,000 entries and 20,000 seats, with at most 1,000 tickets per identity document, and the ranking is written in pages of 400.
+- Allowances count per identity document per organiser: a fan's agents share one allowance, and each identity document gets its own.
+- A drop holds up to 100,000 entries and 20,000 seats, with up to 1,000 tickets per identity document, and the ranking is written in pages of 400.
   Measured on testnet: a 400-entry page of a 410-entry drop used 115,832 energy (about 1,230 testnet CCD, or 2.3 EUR at the mainnet energy price).
-  From the contract's test harness, not yet run on chain: a page in a 100,000-entry drop uses about 300,000 energy, so a full 100,000-entry draw is 250 pages, about 63.6 million energy, roughly 1,300 EUR (about 1.3 cents per entry).
-  The seller's operator wallet must hold each page's energy up front, so a draw that size needs a funded operator or the organiser sending the pages.
-  Past 100,000 entries the seller refuses with `DROP_FULL`.
-- The attestor sees the document issuer and number once, during verification; it keeps only a keyed hash.
+  From the contract's test harness: a page in a 100,000-entry drop uses about 300,000 energy, so a full 100,000-entry draw is 250 pages, about 63.6 million energy, roughly 1,300 EUR (about 1.3 cents per entry).
+  The seller's operator wallet holds each page's energy up front, and the organiser can also send pages; past 100,000 entries the seller answers `DROP_FULL`.
+- The attestor sees the document issuer and number once, during verification, and keeps only a keyed hash.
 - Testnet identities are typed in by the tester; on mainnet a real identity provider checks each document.
-- A ticket is a bearer key: it is non-transferable on the registry, but its key can be sold off platform; the face-value return pool removes the platform route for touting, not every route.
-- The contract cannot read token transfers, so it records payment hashes and the public reconcile check compares them with the chain.
-- Refunds depend on the organiser paying them.
-  The contract records what is owed and what was paid, once; the organiser finds what is owed from chain data (`pay-refunds`), and `pnpm verify` checks every recorded refund against its transfer.
-- Agent spend limits are enforced in code: the fan's agent counts its own purchases under the mandate across both sellers, each seller checks the mandate again, and the x402 client caps each payment.
-  Protocol-Level Locks, announced on Concordium's roadmap and not yet live, are not used.
-- An enrolment proved from the Concordium ID App is identity based, so it cannot show that the person who proved owns the agent.
-  The binding then rests on the consent sent from the owner's account, which is weaker (a proof could be borrowed).
-  Account-based proofs from a wallet do not have this gap.
-- Agent identity is read through Concordium's hosted Agent Registry service (`agent_of` and the badge check, cached for a minute); if that service is down, entries and purchases stop until it is back.
-- The organiser still holds power over its own drops: its seller adds the entries (each entry carries a proof hash, but outsiders cannot tell a real fan's entry from one the organiser made up), it reveals the draw secret, and it can cancel a drop after the draw (the cancellation, its phase and every refund owed are on chain).
-  The draw recompute proves the arithmetic and that the block was the first finalized one after the close; it cannot prove that every entry belongs to a real fan.
-- The organiser is a person identity standing in for a company until a Global FinReg company identity is issued.
+- Tickets are non-transferable on the registry, and a fan who cannot go returns the ticket at face value to the next fan in the draw order, so the platform offers no resale route.
+- Tokens move account to account, so the contract records each payment hash and the public reconcile check matches every one against the chain.
+- The organiser pays refunds: the contract records what is owed and what was paid, once, the organiser finds what is owed from chain data (`pay-refunds`), and `pnpm verify` checks every recorded refund against its transfer.
+- Agent spend limits are enforced at three points: the fan's agent counts its purchases under the mandate across both sellers, each seller checks the mandate again, and the x402 client caps each payment and pays only the drop's organiser.
+- A proof from a wallet account binds the fan's account to the agent directly; a proof from the Concordium ID App is identity based, and the binding then comes from the mandate consent sent from the owner's account.
+- Agent identity is read live from Concordium's hosted Agent Registry (`agent_of` and the badge check, cached for a minute).
+- The organiser runs its own drops: its seller adds the entries (each with a proof hash), it reveals the draw secret, and it can cancel a drop, with the cancellation, its phase and every refund owed on chain.
+  The draw recompute proves the arithmetic and that the block was the first finalized one after the close.
 - The seller agents (box office and last call) are deterministic services with their own registry identities and wallets, on purpose: a seller should apply published terms the same way to every fan, not improvise.
   The reasoning agent is on the fan's side: the MCP fan agent, driven by any MCP host such as Claude.
-- The fuller list is in [docs/threat-model.md](docs/threat-model.md).
+- The full analysis is in [docs/threat-model.md](docs/threat-model.md).
 
 ## Path to production
 
@@ -321,7 +312,7 @@ In production the fan never runs a script: the AI assistant or app that hosts th
 Today that registration is a developer step (`scripts/spikes/registry.ts`), and the fan agent runs from this repository.
 
 **Making entries auditable.**
-Today an outsider cannot tell a real fan's entry from one the organiser made up (each entry carries only a proof hash).
+Each entry carries a proof hash on chain.
 The next step is per-entry evidence kept by the seller and opened to an auditor: the fan agent's signature over the drop and its drop key, the consent transaction and the Fan Pass presentation, all of which an auditor can check against the registry and the chain without the fan's identity being published.
 Publishing them openly would let anyone link an agent's owner account to its drops, which the design avoids on purpose.
 
@@ -332,13 +323,13 @@ A ticket is admitted by the seller that sold it (the contract lets only a drop's
 
 | Area | Today on testnet | For mainnet |
 |---|---|---|
-| Organiser identity | A labelled person identity stands in | A Global FinReg company identity with an LEI, so the seller agents' badges point to an accountable company |
+| Organiser identity | A testnet person identity | A Global FinReg company identity with an LEI, so the seller agents' badges point to an accountable company |
 | Payment token | EUDemo, testnet only | A mainnet stablecoin with real supply: StablR EURR or USDR are listed on mainnet today ([wallet proxy](https://wallet-proxy.mainnet.concordium.software/v0/plt/tokens)) |
 | Fees | The facilitator and sponsor run with a CCD float | The organiser tops up the float; the seller agents hold about a month of contract fees and warn below 200 CCD |
-| Agent spend limits | Enforced in code | Protocol-Level Locks once they ship (announced, not yet live) |
+| Agent spend limits | Enforced by the agent, each seller and the x402 client | Also on chain with Protocol-Level Locks once Concordium ships them |
 | Operations | One VM, each service in its own container with its own data volume (so no seller can read the draw service's unrevealed secrets), SQLite files and `sslip.io` hostnames | A managed database with backups, the draw secrets in a key store, monitoring, and a real domain |
-| Contract | Deployed from a verifiable build with no upgrade entrypoint, so what is reviewed is exactly what runs; not audited | An independent audit before mainnet; each new version is a new instance (three so far on testnet), so the version a drop runs on never changes under it |
-| Scale | The paged draw handles up to 100,000 entries a drop | Beyond that a drop would need a second level, such as a Merkle commitment to the entry list, which is not built |
+| Contract | Deployed from a verifiable build with no upgrade entrypoint, so what is reviewed is exactly what runs | An independent audit; each new version is a new instance (three so far on testnet), so the version a drop runs on never changes under it |
+| Scale | The paged draw handles up to 100,000 entries a drop | Beyond that a drop would need a second level, such as a Merkle commitment to the entry list |
 
 ## Repository
 

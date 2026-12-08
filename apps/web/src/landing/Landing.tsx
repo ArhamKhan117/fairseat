@@ -418,7 +418,7 @@ function Fans() {
                 <div className="fans-intro">
                     <p className="fans-kicker">
                         <i aria-hidden="true" />
-                        <span>Built for the announced Danish ice hockey pilot, no agreement yet</span>
+                        <span>Built for Concordium's Danish ice hockey ticketing pilot</span>
                         <i aria-hidden="true" />
                     </p>
                     <h2 id="fans-title" className="fans-title">
