@@ -164,8 +164,14 @@ export function AppShell() {
                                 <span>Concordium testnet only, with test tokens and no real funds.</span>
                                 <span className="spacer" />
                                 <Link to="/">Home</Link>
+                                <a href={config.demoVideo} target="_blank" rel="noopener noreferrer">
+                                    Demo video
+                                </a>
                                 <a href={config.repo} target="_blank" rel="noopener noreferrer">
                                     Source
+                                </a>
+                                <a href={config.x} target="_blank" rel="noopener noreferrer">
+                                    X
                                 </a>
                             </footer>
                         </div>

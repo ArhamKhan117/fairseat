@@ -33,10 +33,12 @@ const COLUMNS: { title: string; links: FooterLink[] }[] = [
     {
         title: 'Resources',
         links: [
+            { label: 'Demo video', href: config.demoVideo },
             { label: 'Source code', href: config.repo },
             { label: 'AGENTS.md', href: gh('AGENTS.md') },
             { label: 'llms.txt', href: gh('llms.txt') },
             { label: 'Agent Cards', href: `${config.site}/agents/box-office/card-v3.json` },
+            { label: 'X @UseFairseat', href: config.x },
         ],
     },
 ];

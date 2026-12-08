@@ -24,7 +24,7 @@ The extra dev dependencies (`concordium-rust-sdk`, `serde_json`, `sha2`, `ed2551
   Version 3 (instance `<13274,0>`, module `68e4dd84255b4027318b5c140e7fa8338e5e85715241085953739e0762157943`) is a verifiable build whose source archive is `verifiable/fairseat_drops-3.0.0.tar` (sha256 `2dd0f392...`); `cargo concordium verify-build` says the source and module match.
 - `FAIRSEAT_PRINT_EXAMPLES=1 cargo test --test integration examples_run -- --nocapture` prints the actual view and event JSON below, for when the contract or the examples change.
 - Module size of version 3: 194,893 bytes for a plain host build (`cargo concordium build`), the same file `cargo concordium test` writes; its schema alone (`--schema-out`) is 60,769 bytes.
-  A verifiable build adds a few hundred bytes of build info; it has not been run for version 3.
+  A verifiable build adds a few hundred bytes of build info; the deployed version 3 module (`68e4dd84...`, instance `<13274,0>`) is that build, from `verifiable/fairseat_drops-3.0.0.tar`, and `cargo concordium verify-build` reports "Source and module match".
 - Module size of version 2: 211,702 bytes for a plain host build, of which the embedded schema is 55,265 bytes.
 - Version 1 was 189,607 bytes as a verifiable build and 189,368 bytes as a host build; its embedded schema was 47,759 bytes, because the error enum is repeated in the schema of every entrypoint.
 - At the 754.6 CCD measured for deploying the 81,638-byte registry module, a deployment costs roughly 1,750 CCD.

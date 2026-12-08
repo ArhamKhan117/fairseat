@@ -18,6 +18,7 @@
 
 <p align="center">
   <a href="https://fairseat-app.vercel.app"><b>Live app</b></a> &nbsp;|&nbsp;
+  <a href="https://youtu.be/gzjCjedh86I"><b>Demo video</b></a> &nbsp;|&nbsp;
   <a href="#how-it-works">How it works</a> &nbsp;|&nbsp;
   <a href="#try-it">Try it</a> &nbsp;|&nbsp;
   <a href="#judges-guide">Judges' guide</a> &nbsp;|&nbsp;
@@ -60,6 +61,8 @@ Payment is x402 in a stablecoin, straight to the organiser, with the fee sponsor
 | Attestor (enrolment and Fan Pass) | [attestor.34-88-206-175.sslip.io](https://attestor.34-88-206-175.sslip.io/health) |
 | Draw service | [draw.34-88-206-175.sslip.io](https://draw.34-88-206-175.sslip.io/health) |
 | Agent Cards and credential metadata | [fairseat-indol.vercel.app](https://fairseat-indol.vercel.app) |
+| Demo video (5 minutes, every transaction real) | [youtu.be/gzjCjedh86I](https://youtu.be/gzjCjedh86I) |
+| X | [@UseFairseat](https://x.com/UseFairseat) |
 
 The four services run on one GCP VM, each in its own container; the x402 facilitator is internal only.
 

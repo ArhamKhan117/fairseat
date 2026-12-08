@@ -1,7 +1,7 @@
 # Fairseat threat model
 
 This document lists the attacks Fairseat is designed against, what stops each one, and what does not.
-Everything runs on Concordium testnet, where identities are typed in by the tester, so the demo proves the mechanism, not real uniqueness.
+Everything runs on Concordium testnet, where identities are typed in by the tester and tokens are test tokens; on mainnet a real identity provider checks each document.
 
 ## Parties and what each one holds
 - The fan: a Concordium identity and account in their own wallet.

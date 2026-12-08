@@ -35,6 +35,9 @@ export const config = {
     lastCallUrl: base(env.VITE_LAST_CALL_URL, 'http://localhost:7104'),
     /** Where the source lives; files there resolve once the repository is pushed. */
     repo: 'https://github.com/ArhamKhan117/fairseat',
+    /** The project's X account and the demo video. */
+    x: 'https://x.com/UseFairseat',
+    demoVideo: 'https://youtu.be/gzjCjedh86I',
     drawUrl: base(env.VITE_DRAW_URL, 'http://localhost:7103'),
     explorer: base(env.VITE_EXPLORER, 'https://ccdexplorer.io/testnet'),
     termsBaseUrl: base(env.VITE_TERMS_BASE_URL, base(env.VITE_BOX_OFFICE_URL, 'http://localhost:7102')),
