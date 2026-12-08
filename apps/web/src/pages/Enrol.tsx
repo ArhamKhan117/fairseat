@@ -21,6 +21,7 @@ import { useAsync } from '../lib/useAsync';
 import { useTitle } from '../lib/useTitle';
 import { useWallet } from '../lib/useWallet';
 import { canSendSponsored, requestPresentationV1, sameAccount, sendRegisterData, sendSponsored, walletError, type WalletSession } from '../lib/wallet';
+import { bigintToString } from '../lib/json';
 
 type ProofPath = 'web' | 'idapp';
 type ProofRun = { path: ProofPath; stage: number; vraTx?: string; error?: unknown; done?: { audit: string; fanIdPrefix: string; proofKind?: ProofKind } };
@@ -166,7 +167,8 @@ export function EnrolPage() {
             if ((await sha256Hex(utf8(JSON.stringify(e!.mandate)))) !== e!.mandateHash) throw new Error('The mandate shown does not match its hash; nothing was signed.');
             if (canSendSponsored(s)) {
                 const offer = await attestor.consent(id);
-                if (!JSON.stringify(offer.tx).toLowerCase().includes(bytesToHex(consentData(e!.mandateHash)))) {
+                // The offer carries BigInt nonce and energy, so it is stringified with them as decimals (JSON.stringify alone throws).
+                if (!JSON.stringify(offer.tx, bigintToString).toLowerCase().includes(bytesToHex(consentData(e!.mandateHash)))) {
                     throw new Error('The prepared transaction does not anchor this mandate; nothing was signed.');
                 }
                 stage = 'wallet';
