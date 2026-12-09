@@ -3,7 +3,7 @@
 > Fair ticket drops for fans and their AI agents, without scalpers, on Concordium testnet. One allowance per identity document per organiser, proved privately; a draw anyone can recompute instead of a queue; x402 stablecoin payments straight to the organiser with sponsored fees; tickets as CIS-4 credentials that are non-transferable on the registry. Built for the Concordium Trusted Agents Hackathon; testnet only, with test identities and test tokens, no real funds.
 
 ## Start here
-- [Demo video](https://youtu.be/gzjCjedh86I): the whole flow on Concordium testnet in five minutes, every transaction real.
+- [Demo video](https://youtu.be/gzjCjedh86I): the whole flow on Concordium testnet, every transaction real.
 - [README](README.md): what Fairseat is, how it works, how to run it, limits and the path to production.
 - [AGENTS.md](AGENTS.md): how another agent takes part (MCP server, HTTP API, reason codes) or checks the claims.
 - [Fan agent skill](agents/fan-agent/SKILL.md): how a buyer agent should use the Fairseat MCP tools.
