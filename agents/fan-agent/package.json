@@ -1,12 +1,12 @@
 {
   "name": "@fairseat/fan-agent",
-  "version": "0.1.0",
+  "version": "1.1.0",
   "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Fairseat fan agent: an MCP server that buys tickets for one fan within the mandate the fan approved.",
   "bin": {
-    "fairseat-fan-agent": "src/server.ts"
+    "fairseat-fan": "src/cli.ts"
   },
   "scripts": {
     "start": "tsx src/server.ts"

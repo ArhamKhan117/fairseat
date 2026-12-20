@@ -17,22 +17,22 @@ import { TransactionHash } from '@concordium/web-sdk';
 import { DropsClient, returnMessage, TICKET_TYPE } from '@fairseat/core/drops';
 import { mandateRevoked } from '@fairseat/core/mandate';
 import { buildPresentation, doorStatements, FAN_PASS_ENTRY_STATEMENTS } from '@fairseat/core/presentations';
-import { FANPASS_TYPE } from '@fairseat/core/web3id';
+import { deployments, FANPASS_TYPE } from '@fairseat/core/web3id';
 import { PAYMENT_TOKEN, payingFetch } from '@fairseat/core/x402';
 
 // The agent signs only with its own account key (FAIRSEAT_KEY_<ROLE> or its key file), never with its owner's phrase.
 process.env.FAIRSEAT_NO_PHRASE = '1';
 const ROLE = process.env.FAIRSEAT_AGENT_ROLE ?? 'fan_a_agent';
-const TOKEN = Number(process.env.FAIRSEAT_AGENT_TOKEN ?? 1660);
+const TOKEN = Number(process.env.FAIRSEAT_AGENT_TOKEN ?? deployments().agents.freja.token);
 const BOX_OFFICE = process.env.FAIRSEAT_BOX_OFFICE_URL ?? 'http://localhost:7102';
-const BOX_OFFICE_TOKEN = Number(process.env.FAIRSEAT_BOX_OFFICE_TOKEN ?? 1659);
+const BOX_OFFICE_TOKEN = Number(process.env.FAIRSEAT_BOX_OFFICE_TOKEN ?? deployments().agents.boxOffice.token);
 // The organiser's seller agents: the box office, and the last-call seller for leftover seats.
 type Seller = { name: string; url: string; token: number };
 const SELLERS: Seller[] = process.env.FAIRSEAT_SELLERS
     ? JSON.parse(process.env.FAIRSEAT_SELLERS)
     : [
           { name: 'box office', url: BOX_OFFICE, token: BOX_OFFICE_TOKEN },
-          { name: 'last call', url: process.env.FAIRSEAT_LAST_CALL_URL ?? 'http://localhost:7104', token: Number(process.env.FAIRSEAT_LAST_CALL_TOKEN ?? 1678) },
+          { name: 'last call', url: process.env.FAIRSEAT_LAST_CALL_URL ?? 'http://localhost:7104', token: Number(process.env.FAIRSEAT_LAST_CALL_TOKEN ?? deployments().agents.lastCall.token) },
       ];
 const ATTESTOR = process.env.FAIRSEAT_ATTESTOR_URL ?? 'http://localhost:7101';
 const DIR = process.env.FAIRSEAT_AGENT_DIR ?? path.join(KEYS_DIR, 'agents', ROLE);
@@ -137,7 +137,7 @@ async function creditRefunds(s: State) {
     }
 }
 
-const server = new McpServer({ name: 'fairseat-fan-agent', version: '0.1.0' });
+const server = new McpServer({ name: 'fairseat-fan-agent', version: '1.1.0' });
 
 server.registerTool(
     'fairseat_status',
