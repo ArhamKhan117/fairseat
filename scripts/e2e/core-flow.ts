@@ -1,6 +1,8 @@
 // End-to-end core flow on testnet, driven through the real fan-agent MCP servers (as Claude would call them).
 // Needs the four services running (facilitator 7100, attestor 7101, box office 7102, draw 7103), the drops contract
-// deployed, and Fan Passes for agents 1660, 1676 and 1677 (scripts/checks/enrolment-headless.ts).
+// deployed, and Fan Passes for the three demo fan agents (scripts/checks/enrolment-headless.ts).
+// With FAIRSEAT_E2E_PACKAGE (the address of the installable package) and FAIRSEAT_E2E_HOMES (the three agents' folders,
+// comma separated: Freja, Freja's second, Mads) the agents run from the package, exactly as a fan runs them.
 // Usage: tsx scripts/e2e/core-flow.ts
 import { spawn, execFileSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -8,22 +10,36 @@ import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js'
 import { sleep } from '@fairseat/core/chain';
 import { entriesHash, rankAndAllocate, seedOf } from '@fairseat/core/draw';
 import { DropsClient } from '@fairseat/core/drops';
+import { deployments } from '@fairseat/core/web3id';
 
 const BOX = process.env.FAIRSEAT_BOX_OFFICE_URL ?? 'http://localhost:7102';
 const IMPOSTOR_PORT = 7199;
+const PACKAGE = process.env.FAIRSEAT_E2E_PACKAGE;
+const HOMES = (process.env.FAIRSEAT_E2E_HOMES ?? '').split(',').filter(Boolean);
+const dep = deployments().agents;
+const [FREJA, FREJA2, MADS] = (process.env.FAIRSEAT_E2E_TOKENS?.split(',').map(Number) ?? [dep.freja.token, dep.frejaSecond.token, dep.mads.token]) as [number, number, number];
+const FANS = [
+    { role: 'fan_a_agent', token: FREJA, home: HOMES[0] },
+    { role: 'fan_a_agent2', token: FREJA2, home: HOMES[1] },
+    { role: 'fan_b_agent', token: MADS, home: HOMES[2] },
+];
 const results: { step: string; ok: boolean; detail: string }[] = [];
 const record = (step: string, ok: boolean, detail: string) => {
     results.push({ step, ok, detail });
     console.log(`${ok ? 'PASS' : 'FAIL'} ${step}: ${detail.split('\n')[0].slice(0, 220)}`);
 };
 
-async function agent(role: string, token: number, boxOffice = BOX) {
+async function agent({ role, token, home }: (typeof FANS)[number], boxOffice = BOX) {
     const client = new Client({ name: 'fairseat-e2e', version: '0.1.0' });
     await client.connect(
         new StdioClientTransport({
             command: 'npx',
-            args: ['tsx', 'agents/fan-agent/src/server.ts'],
-            env: { ...(process.env as Record<string, string>), FAIRSEAT_AGENT_ROLE: role, FAIRSEAT_AGENT_TOKEN: String(token), FAIRSEAT_BOX_OFFICE_URL: boxOffice },
+            args: PACKAGE ? ['-y', PACKAGE] : ['tsx', 'agents/fan-agent/src/server.ts'],
+            env: {
+                ...(process.env as Record<string, string>),
+                FAIRSEAT_BOX_OFFICE_URL: boxOffice,
+                ...(PACKAGE ? { FAIRSEAT_HOME: home! } : { FAIRSEAT_AGENT_ROLE: role, FAIRSEAT_AGENT_TOKEN: String(token) }),
+            },
             stderr: 'ignore',
         }),
     );
@@ -41,14 +57,14 @@ const out = execFileSync('npx', ['tsx', 'scripts/organiser.ts', 'create-drop', '
 const dropId = out.match(/drop (\d+) created/)![1];
 record('organiser creates drop', true, out.trim().split('\n').join(' | '));
 
-const fanA = await agent('fan_a_agent', 1660);
-const fanA2 = await agent('fan_a_agent2', 1677);
-const fanB = await agent('fan_b_agent', 1676);
+const fanA = await agent(FANS[0]!);
+const fanA2 = await agent(FANS[1]!);
+const fanB = await agent(FANS[2]!);
 
 // 2. An impostor seller is refused before anything is sent to it.
 const imp = spawn('npx', ['tsx', 'scripts/e2e/impostor-box-office.ts', String(IMPOSTOR_PORT)], { stdio: 'ignore' });
 await sleep(4000);
-const fooled = await agent('fan_a_agent', 1660, `http://localhost:${IMPOSTOR_PORT}`);
+const fooled = await agent(FANS[0]!, `http://localhost:${IMPOSTOR_PORT}`);
 const ir = await fooled('find_drops');
 record('impostor seller refused', ir.error && ir.text.includes('IMPOSTOR_SELLER'), ir.text);
 imp.kill();
@@ -56,7 +72,7 @@ imp.kill();
 // because the real box office signs its own host.
 const relay = spawn('npx', ['tsx', 'scripts/e2e/impostor-box-office.ts', String(IMPOSTOR_PORT - 1), 'relay'], { stdio: 'ignore', env: { ...process.env, FAIRSEAT_BOX_OFFICE_URL: BOX } });
 await sleep(4000);
-const relayed = await agent('fan_a_agent', 1660, `http://localhost:${IMPOSTOR_PORT - 1}`);
+const relayed = await agent(FANS[0]!, `http://localhost:${IMPOSTOR_PORT - 1}`);
 const rr = await relayed('find_drops');
 record('relaying impostor refused', rr.error && rr.text.includes('RELAYED_SELLER_PROOF'), rr.text);
 relay.kill();
@@ -72,11 +88,11 @@ record('bot without a badge refused', bot.status === 401 && botBody.error === 'N
 
 // 5. Two fans enter; Freja's second agent shares her allowance and is refused.
 const ea = await fanA('enter_drop', { dropId, quantity: 2 });
-record('Freja agent 1660 enters (2)', !ea.error, ea.text);
+record(`Freja agent ${FREJA} enters (2)`, !ea.error, ea.text);
 const ea2 = await fanA2('enter_drop', { dropId, quantity: 1 });
-record('Freja agent 1677 refused, allowance shared', ea2.error && ea2.text.includes('ALLOWANCE_SHARED'), ea2.text);
+record(`Freja agent ${FREJA2} refused, allowance shared`, ea2.error && ea2.text.includes('ALLOWANCE_SHARED'), ea2.text);
 const eb = await fanB('enter_drop', { dropId, quantity: 2 });
-record('Mads agent 1676 enters (2)', !eb.error, eb.text);
+record(`Mads agent ${MADS} enters (2)`, !eb.error, eb.text);
 
 // 6. Entries close; the draw service reveals with the first finalized block after the close.
 const drops = new DropsClient();

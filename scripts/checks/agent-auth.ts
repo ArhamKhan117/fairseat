@@ -3,9 +3,10 @@
 // Usage: tsx scripts/checks/agent-auth.ts
 import crypto from 'node:crypto';
 import { agentAuthHeader, signChallenge, verifyAgentRequest, verifySeller } from '@fairseat/core/agentauth';
+import { deployments } from '@fairseat/core/web3id';
 
-const FAN_AGENT = 1660;
-const BOX_OFFICE = 1659;
+const FAN_AGENT: number = deployments().agents.freja.token;
+const BOX_OFFICE: number = deployments().agents.boxOffice.token;
 let failures = 0;
 const expect = async (label: string, fn: () => Promise<unknown>, wantCode?: string) => {
     try {

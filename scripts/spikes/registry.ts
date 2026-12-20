@@ -16,6 +16,7 @@ import { findAccount } from '@fairseat/core/keystore';
 import { checkBadge, mcp, REGISTRY } from '@fairseat/core/registry';
 import { signerFor, updateContract } from '@fairseat/core/tx';
 
+// Cards under agents/box-office, last-call and fan-* stay published: the registry pins their hashes for the first agents.
 const STATE = path.join(REPO_ROOT, 'internal', 'state', 'agents.json');
 
 type AgentDef = {
@@ -31,7 +32,7 @@ type AgentDef = {
 
 export const AGENTS: Record<string, AgentDef> = {
     'box-office': {
-        slug: 'box-office',
+        slug: 'box-office-2',
         name: 'Fairseat Box Office (demo organiser)',
         description:
             'Seller agent for a demo event organiser on Concordium testnet. It sells tickets for Fairseat drops: it checks the buyer agent badge, the fan\'s Fan Pass proof and purchase mandate, allocates seats by a verifiable draw, and takes x402 payments in a stablecoin straight to the organiser\'s account.',
@@ -52,7 +53,7 @@ export const AGENTS: Record<string, AgentDef> = {
         ],
     },
     'fan-a': {
-        slug: 'fan-a',
+        slug: 'freja',
         name: 'Fairseat fan agent (Freja, demo fan)',
         description:
             'Buyer agent acting for one verified fan on Concordium testnet. It enters Fairseat ticket drops and pays for tickets only within the purchase mandate its fan approved, and only after checking the seller agent\'s badge and owner.',
@@ -66,7 +67,7 @@ export const AGENTS: Record<string, AgentDef> = {
         ],
     },
     'last-call': {
-        slug: 'last-call',
+        slug: 'last-call-2',
         name: 'Fairseat Last Call (demo organiser)',
         description:
             'Last-minute seller agent for a demo event organiser on Concordium testnet. It sells only the seats a Fairseat drop left unsold, through a short follow-on draw open only to Fan Pass holders, and takes x402 payments straight to the organiser\'s account.',
@@ -83,7 +84,7 @@ export const AGENTS: Record<string, AgentDef> = {
         skills: [{ id: 'last-call', name: 'Last call', description: 'Sells leftover seats to Fan Pass holders through a short draw.', tags: ['tickets', 'x402'] }],
     },
     'fan-b': {
-        slug: 'fan-b',
+        slug: 'mads',
         name: 'Fairseat fan agent (Mads, demo fan)',
         description:
             'Buyer agent acting for one verified fan on Concordium testnet. It enters Fairseat ticket drops and pays for tickets only within the purchase mandate its fan approved, and only after checking the seller agent\'s badge and owner.',
@@ -96,7 +97,7 @@ export const AGENTS: Record<string, AgentDef> = {
         ],
     },
     'fan-a-2': {
-        slug: 'fan-a-2',
+        slug: 'freja-2',
         name: 'Fairseat fan agent 2 (Freja, demo fan)',
         description:
             'A second buyer agent for the same demo fan as agent fan-a, on Concordium testnet. It exists to show that a fan\'s agents share one allowance per identity document per organiser.',

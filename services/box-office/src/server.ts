@@ -1,4 +1,4 @@
-// Fairseat box office: the organiser's registered seller agent (Agent Registry token 1659, its own low-balance wallet).
+// Fairseat box office: the organiser's registered seller agent (deployments/testnet.json, its own low-balance wallet).
 // It never holds money: fans' agents pay the organiser account directly over x402, and the drops contract records the obligation.
 // Every refusal carries a reason code; see README "Reason codes".
 import { ed25519 } from '@noble/curves/ed25519';
@@ -12,14 +12,14 @@ import { checkPresentation, doorStatements, FAN_PASS_ENTRY_STATEMENTS, newChalle
 import { createApp, errorHandler, openDb, persistAgentNonces, Refusal, requireAgent } from '@fairseat/core/service';
 import { mandateRevoked } from '@fairseat/core/mandate';
 import { signerFor } from '@fairseat/core/tx';
-import { FANPASS_TYPE, fanPassRegistry, signCommitments, walletCredential } from '@fairseat/core/web3id';
+import { deployments, FANPASS_TYPE, fanPassRegistry, signCommitments, walletCredential } from '@fairseat/core/web3id';
 import { PAYMENT_TOKEN, PaymentGate, paymentMatches, readPayment } from '@fairseat/core/x402';
 
 const PORT = Number(process.env.BOX_OFFICE_PORT ?? 7102);
-// The same service runs as the box office (agent 1659) or as the last-call seller (agent 1678), each with its own wallet.
+// The same service runs as the box office or as the last-call seller, each with its own wallet.
 const OPERATOR = process.env.FAIRSEAT_OPERATOR_ROLE ?? 'box_office';
 const SELLER_NAME = process.env.FAIRSEAT_SELLER_NAME ?? 'box-office';
-const SELF_TOKEN = Number(process.env.FAIRSEAT_BOX_OFFICE_TOKEN ?? 1659);
+const SELF_TOKEN = Number(process.env.FAIRSEAT_BOX_OFFICE_TOKEN ?? deployments().agents[OPERATOR === 'last_call' ? 'lastCall' : 'boxOffice'].token);
 const PUBLIC_URL = process.env.FAIRSEAT_BOX_OFFICE_URL ?? `http://localhost:${PORT}`;
 const FACILITATOR_URL = process.env.FAIRSEAT_FACILITATOR_URL ?? 'http://localhost:7100';
 const WEB_URL = process.env.FAIRSEAT_WEB_URL ?? 'http://localhost:5173';
@@ -144,7 +144,7 @@ app.get('/health', async (_q, r) => {
     });
 });
 
-// The seller proves it is agent 1659 by signing the buyer's fresh challenge with its registered agent wallet.
+// The seller proves which agent it is by signing the buyer's fresh challenge with its registered agent wallet.
 app.get('/identity', async (req, res) => {
     const challenge = String(req.query.challenge ?? '');
     if (!/^[0-9a-f]{32,128}$/.test(challenge)) throw new Refusal('BAD_CHALLENGE', 'challenge must be 32 to 128 hex characters');

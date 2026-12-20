@@ -39,7 +39,6 @@ services:
       FAIRSEAT_FACILITATOR_URL: http://facilitator:7100
       FAIRSEAT_OPERATOR_ROLE: last_call
       FAIRSEAT_SELLER_NAME: last-call
-      FAIRSEAT_BOX_OFFICE_TOKEN: "1678"
       FAIRSEAT_BOX_OFFICE_DB: last-call
       BOX_OFFICE_PORT: "7104"
     volumes: [last-call-data:/data]

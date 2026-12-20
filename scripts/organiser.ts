@@ -1,6 +1,6 @@
 // Organiser tool (the organiser account signs; testnet stand-in until a Global FinReg company identity exists).
 // Usage:
-//   tsx scripts/organiser.ts create-drop [opensInMin=1] [entryMin=5] [supply=3] [cap=2] [priceEur=25] [ttlMin=10]
+//   tsx scripts/organiser.ts create-drop [opensInMin=1] [entryMin=5] [supply=3] [cap=2] [priceEur=25] [ttlMin=10] [buyWindowMin=60]
 //   tsx scripts/organiser.ts create-last-call <parentDropId> [opensInMin=1] [entryMin=3]   leftover seats, sold by the last-call agent
 //   tsx scripts/organiser.ts cancel-drop <dropId> <reason>
 //   tsx scripts/organiser.ts top-up <role> <ccd>   funds one of the organiser's agent wallets (box_office, last_call)
@@ -9,6 +9,7 @@ import { AccountAddress, CcdAmount, signMessage, Transaction, TransactionExpiry,
 import { CborMemo, Token, TokenAmount, TokenId } from '@concordium/web-sdk/plt';
 import { explorer, grpc } from '@fairseat/core/chain';
 import { DropsClient, sha256Hex, TICKET_METADATA_URL } from '@fairseat/core/drops';
+import { deployments } from '@fairseat/core/web3id';
 import { refundsOwedFromChain } from '@fairseat/core/refunds';
 import { signerFor } from '@fairseat/core/tx';
 import { PAYMENT_TOKEN, readPayment } from '@fairseat/core/x402';
@@ -16,7 +17,7 @@ import { PAYMENT_TOKEN, readPayment } from '@fairseat/core/x402';
 const BOX_OFFICE = process.env.FAIRSEAT_BOX_OFFICE_URL ?? 'http://localhost:7102';
 const DRAW = process.env.FAIRSEAT_DRAW_URL ?? 'http://localhost:7103';
 const LAST_CALL = process.env.FAIRSEAT_LAST_CALL_URL ?? 'http://localhost:7104';
-const SELLERS = { box_office: { url: BOX_OFFICE, token: 1659 }, last_call: { url: LAST_CALL, token: Number(process.env.FAIRSEAT_LAST_CALL_TOKEN ?? 1678) } };
+const SELLERS = { box_office: { url: BOX_OFFICE, token: Number(process.env.FAIRSEAT_BOX_OFFICE_TOKEN ?? deployments().agents.boxOffice.token) }, last_call: { url: LAST_CALL, token: Number(process.env.FAIRSEAT_LAST_CALL_TOKEN ?? deployments().agents.lastCall.token) } };
 const drops = new DropsClient();
 
 async function post(url: string, body: unknown = {}) {

@@ -17,26 +17,43 @@
   },
   "agents": {
     "boxOffice": {
-      "token": 1659,
-      "badge": "JyP9WD3uuaq55YXnzeWag"
-    },
-    "freja": {
-      "token": 1660,
-      "badge": "JyP9WE9PqcKzufmZPuEYn"
-    },
-    "frejaSecond": {
-      "token": 1677,
-      "badge": "JyP9WYkag3on1nor68wbz"
-    },
-    "mads": {
-      "token": 1676,
-      "badge": "JyP9WXf6k2JrBfa6woZD4"
+      "token": 2346,
+      "badge": "JyP9UgQec45ATJfik9Cfp",
+      "card": "https://fairseat-indol.vercel.app/agents/box-office-2/card-v2.json"
     },
     "lastCall": {
-      "token": 1678,
-      "badge": "JyP9WZr4c5Jhqv3gzSZpG"
+      "token": 2347,
+      "badge": "JyP9UhW8Y5a6HRuUxxDPs",
+      "card": "https://fairseat-indol.vercel.app/agents/last-call-2/card-v2.json"
+    },
+    "freja": {
+      "token": 2344,
+      "badge": "JyP9UeDgk15Jo4CAwhs9C",
+      "card": "https://fairseat-indol.vercel.app/agents/freja/card-v2.json"
+    },
+    "frejaSecond": {
+      "token": 2348,
+      "badge": "JyP9UibcU7527Z9G1Vq1p",
+      "card": "https://fairseat-indol.vercel.app/agents/freja-2/card-v2.json"
+    },
+    "mads": {
+      "token": 2345,
+      "badge": "JyP9UfKAg2aEdBRrUmGiW",
+      "card": "https://fairseat-indol.vercel.app/agents/mads/card-v2.json"
     }
   },
+  "services": {
+    "web": "https://fairseat-app.vercel.app",
+    "attestor": "https://attestor.34-88-206-175.sslip.io",
+    "boxOffice": "https://box.34-88-206-175.sslip.io",
+    "lastCall": "https://lastcall.34-88-206-175.sslip.io",
+    "draw": "https://draw.34-88-206-175.sslip.io"
+  },
+  "fanAgent": {
+    "version": "1.1.0",
+    "package": "https://fairseat-app.vercel.app/fan-1.1.0.tgz"
+  },
+  "faucet": "https://allowlist.testnet.concordium.com",
   "paymentToken": "EUDemo",
   "previousDrops": [
     {
@@ -59,5 +76,27 @@
       "version": "1.0.0",
       "retired": "replaced by 2.0.0 on 2026-12-07 (per-organiser payment hashes, lapsing allocations, reveal deadline); drops 0 to 12 stay readable here"
     }
-  ]
+  ],
+  "previousAgents": {
+    "boxOffice": {
+      "token": 1659,
+      "badge": "JyP9WD3uuaq55YXnzeWag"
+    },
+    "freja": {
+      "token": 1660,
+      "badge": "JyP9WE9PqcKzufmZPuEYn"
+    },
+    "frejaSecond": {
+      "token": 1677,
+      "badge": "JyP9WYkag3on1nor68wbz"
+    },
+    "mads": {
+      "token": 1676,
+      "badge": "JyP9WXf6k2JrBfa6woZD4"
+    },
+    "lastCall": {
+      "token": 1678,
+      "badge": "JyP9WZr4c5Jhqv3gzSZpG"
+    }
+  }
 }

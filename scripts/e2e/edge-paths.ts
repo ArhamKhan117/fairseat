@@ -15,9 +15,11 @@ import { signedFetch } from '@fairseat/core/agentclient';
 import { KEYS_DIR, sleep } from '@fairseat/core/chain';
 import crypto from 'node:crypto';
 import { DropsClient, sha256Hex, TICKET_METADATA_URL } from '@fairseat/core/drops';
+import { deployments } from '@fairseat/core/web3id';
 import { signerFor } from '@fairseat/core/tx';
 import { payingFetch } from '@fairseat/core/x402';
 
+const dep = deployments().agents;
 const BOX = process.env.FAIRSEAT_BOX_OFFICE_URL ?? 'http://localhost:7102';
 const results: { step: string; ok: boolean; detail: string }[] = [];
 const record = (step: string, ok: boolean, detail: string) => {
@@ -58,8 +60,8 @@ async function reserveAndPay(role: string, token: number, dropId: string, waitFo
 const out = tsx('scripts/organiser.ts', 'create-drop', '1', '2', '2', '2', '1', '1');
 const dropId = out.match(/drop (\d+) created/)![1];
 record('organiser creates drop', true, out.split('\n').join(' | '));
-const fanA = await agent('fan_a_agent', 1660);
-const fanB = await agent('fan_b_agent', 1676);
+const fanA = await agent('fan_a_agent', dep.freja.token);
+const fanB = await agent('fan_b_agent', dep.mads.token);
 const terms = (await (await fetch(`${BOX}/drops/${dropId}`)).json()).terms;
 while (Date.now() < Date.parse(terms.entry.opens) + 2000) await sleep(2000);
 record('Freja enters (1)', !(await fanA('enter_drop', { dropId, quantity: 1 })).error, 'entered');
@@ -70,22 +72,22 @@ record('draw revealed', true, `drop ${dropId}`);
 
 // 2a. Mads's wallet tries to pay Freja's reservation: refused before settling, so no money moves.
 {
-    const res: any = await (await signedFetch('fan_a_agent', 1660)(`${BOX}/drops/${dropId}/reservations`, { body: { dropKey: dropKeyOf('fan_a_agent', dropId), quantity: 1 } })).json();
+    const res: any = await (await signedFetch('fan_a_agent', dep.freja.token)(`${BOX}/drops/${dropId}/reservations`, { body: { dropKey: dropKeyOf('fan_a_agent', dropId), quantity: 1 } })).json();
     const before = (await drops.reservation(res.reservationId)) as any;
     const wrong = await payingFetch('fan_b_agent', 50_000_000n)(res.pay, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ holders: [newKey()] }) });
     const after = (await drops.reservation(res.reservationId)) as any;
     record('payment from another wallet refused before settling', wrong.status === 402 && Object.keys(after.state)[0] === Object.keys(before.state)[0], `HTTP ${wrong.status}; reservation still ${Object.keys(after.state)[0]}`);
     const unsigned = await fetch(`${BOX}/reservations/${res.reservationId}/tickets`);
-    const other = await signedFetch('fan_b_agent', 1676)(`${BOX}/reservations/${res.reservationId}/tickets`);
+    const other = await signedFetch('fan_b_agent', dep.mads.token)(`${BOX}/reservations/${res.reservationId}/tickets`);
     record('reservation tickets only for its own agent', unsigned.status === 401 && other.status === 403, `unsigned ${unsigned.status}, other agent ${other.status} ${(await other.json() as any).error}`);
 }
 
 // 2b. Settle's hash is ignored (test switch): the box office must find the payment by payer and nonce in the journal.
-const a = await reserveAndPay('fan_a_agent', 1660, dropId, false);
+const a = await reserveAndPay('fan_a_agent', dep.freja.token, dropId, false);
 record('payment found without settle hash', a.status === 200 && /journal/.test(a.body.paymentFoundBy ?? ''), `${a.status} found by ${a.body.paymentFoundBy}; ${a.body.payment}`);
 
 // 3. Mads pays after his reservation expired: no ticket, the full amount is recorded as owed back.
-const b = await reserveAndPay('fan_b_agent', 1676, dropId, true);
+const b = await reserveAndPay('fan_b_agent', dep.mads.token, dropId, true);
 record('late payment becomes a refund due', b.status === 409 && b.body.error === 'LATE_PAYMENT_REFUND_DUE', `${b.status} ${b.body.error}: ${b.body.message}`);
 const r1 = tsx('scripts/organiser.ts', 'pay-refunds');
 record('organiser refunds the late payment', /late payment/.test(r1), r1);

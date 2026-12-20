@@ -1,5 +1,5 @@
 // Leftover seats on testnet: a drop where only one fan enters leaves seats unsold; the organiser hands them to the separate
-// last-call seller agent (token 1678, its own wallet) as a follow-on drop with a short entry window and draw, open only to
+// last-call seller agent (its own registry agent and wallet) as a follow-on drop with a short entry window and draw, open only to
 // Fan Pass holders; another fan's agent finds it, enters, wins and pays; both drops reconcile.
 // Needs the box office (7102), the last-call seller (7104, FAIRSEAT_OPERATOR_ROLE=last_call), the draw service with both keys,
 // the attestor and the facilitator running.
@@ -9,7 +9,9 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { sleep } from '@fairseat/core/chain';
 import { DropsClient } from '@fairseat/core/drops';
+import { deployments } from '@fairseat/core/web3id';
 
+const dep = deployments().agents;
 const results: { step: string; ok: boolean; detail: string }[] = [];
 const record = (step: string, ok: boolean, detail: string) => {
     results.push({ step, ok, detail });
@@ -41,8 +43,8 @@ const opensAt = async (id: string) => Date.parse((await drops.drop(id)).entry_op
 const out = tsx('scripts/organiser.ts', 'create-drop', '1', '2', '3', '2', '1', '10');
 const parent = out.match(/drop (\d+) created/)![1];
 record('organiser creates drop', true, out.split('\n')[0]);
-const fanA = await agent('fan_a_agent', 1660);
-const fanB = await agent('fan_b_agent', 1676);
+const fanA = await agent('fan_a_agent', dep.freja.token);
+const fanB = await agent('fan_b_agent', dep.mads.token);
 const t1 = await opensAt(parent);
 while (Date.now() < t1 + 2000) await sleep(2000);
 record('Mads enters (1)', !(await fanB('enter_drop', { dropId: parent, quantity: 1 })).error, `drop ${parent}`);
@@ -60,7 +62,7 @@ record('last-call drop created for the 2 seats', /2 seats/.test(lc), `${lc.split
 
 // 3. Freja's agent finds it at the last-call seller (badge and signature checked), enters, wins and pays.
 const f = await fanA('find_drops');
-record('agent verifies the last-call seller and finds the drop', !f.error && f.text.includes('last call verified (agent 1678') && f.text.includes(`Drop ${child}:`), f.text.split('\n').filter((l) => /last call|Drop/.test(l)).slice(0, 3).join(' | '));
+record('agent verifies the last-call seller and finds the drop', !f.error && f.text.includes(`last call verified (agent ${dep.lastCall.token}`) && f.text.includes(`Drop ${child}:`), f.text.split('\n').filter((l) => /last call|Drop/.test(l)).slice(0, 3).join(' | '));
 const t2 = await opensAt(child);
 while (Date.now() < t2 + 2000) await sleep(2000);
 const e = await fanA('enter_drop', { dropId: child, quantity: 2 });

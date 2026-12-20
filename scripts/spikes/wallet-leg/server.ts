@@ -18,6 +18,7 @@ import { findAccount } from '@fairseat/core/keystore';
 import { verifyWithHostedV0 } from '@fairseat/core/proofs';
 import { signerFor } from '@fairseat/core/tx';
 import { anchorEnrolmentRequest, type ClaimMode, fanKey, organiserSecret, revealedValues, verifyAndAnchor } from '@fairseat/core/v1';
+import { deployments } from '@fairseat/core/web3id';
 
 const PORT = 5177;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -180,7 +181,7 @@ app.post('/api/consent/prepare', async (req, res, next) => {
             v: 1,
             fan: account.address,
             agent,
-            agentToken: 1660,
+            agentToken: deployments().agents.freja.token,
             events: ['DEMO-DK-SE-2026-12'],
             maxTickets: 2,
             maxSpend: { token: 'EUDemo', amount: '50000000' },

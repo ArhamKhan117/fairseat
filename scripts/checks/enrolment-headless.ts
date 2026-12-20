@@ -1,7 +1,7 @@
 // Drives the attestor's whole enrolment the way the fan agent and the fan's wallet page would, with local keys:
 // agent opens an enrolment, another fan's proof is refused, the owner's account proof passes, the owner approves the mandate
 // (sponsored), the Fan Pass is issued, the agent collects it and proves it to Concordium's hosted verifier.
-// Usage: start services/attestor, then tsx scripts/checks/enrolment-headless.ts [agentRole=fan_a_agent] [agentToken=1660] [fanRole=fan_a] [otherFanRole=fan_b|none] [proof=account|identity]
+// Usage: start services/attestor, then tsx scripts/checks/enrolment-headless.ts [agentRole=fan_a_agent] [agentToken=Freja's] [fanRole=fan_a] [otherFanRole=fan_b|none] [proof=account|identity]
 // proof=identity answers the way the Concordium ID App does (identity-based, no account).
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -14,10 +14,10 @@ import { grpc, ipInfos, jsonReplacer, KEYS_DIR, NETWORK, taggedReviver } from '@
 import { findAccount, hdWallet } from '@fairseat/core/keystore';
 import { credIdFor, verifyWithHostedV0 } from '@fairseat/core/proofs';
 import { signerFor } from '@fairseat/core/tx';
-import { FANPASS_TYPE, VC_BASE_TYPE } from '@fairseat/core/web3id';
+import { deployments, FANPASS_TYPE, VC_BASE_TYPE } from '@fairseat/core/web3id';
 
 const A = process.env.ATTESTOR_URL ?? 'http://localhost:7101';
-const [AGENT_ROLE = 'fan_a_agent', AGENT_TOKEN = '1660', FAN_ROLE = 'fan_a', OTHER_FAN = 'fan_b', PROOF = 'account'] = process.argv.slice(2);
+const [AGENT_ROLE = 'fan_a_agent', AGENT_TOKEN = String(deployments().agents.freja.token), FAN_ROLE = 'fan_a', OTHER_FAN = 'fan_b', PROOF = 'account'] = process.argv.slice(2);
 const agent = signedFetch(AGENT_ROLE, Number(AGENT_TOKEN));
 const post = async (p: string, body: unknown = {}) => json(await fetch(A + p, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body, jsonReplacer) }));
 
