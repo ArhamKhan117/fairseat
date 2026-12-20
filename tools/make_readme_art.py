@@ -678,7 +678,7 @@ def repository(p: Palette) -> Image.Image:
             Panel(
                 "Seller agents",
                 kicker="services/box-office",
-                subtitle="Box office 1659 and last call 1678",
+                subtitle="Box office 2346 and last call 2347",
                 items=[
                     Item("A2A for discovery", "message/send at /a2a; entering and buying stay on signed HTTP and x402"),
                     Item("Dry run before every call", "A refusal costs no transaction"),
@@ -875,8 +875,8 @@ class Sequence(Figure):
 
 def handshake(p: Palette) -> Image.Image:
     actors = [
-        Panel("Fan agent", kicker="Token 1660", subtitle="MCP server, its own wallet", emphasis=True),
-        Panel("Box office", kicker="Token 1659", subtitle="Seller agent, its own wallet"),
+        Panel("Fan agent", kicker="Token 2344", subtitle="MCP server, its own wallet", emphasis=True),
+        Panel("Box office", kicker="Token 2346", subtitle="Seller agent, its own wallet"),
         Panel("Agent Registry", kicker="Concordium", subtitle="agent_of, check_badge, cards"),
         Panel("Concordium testnet", kicker="<13274,0>", subtitle="Drops contract and anchors"),
     ]
@@ -886,7 +886,7 @@ def handshake(p: Palette) -> Image.Image:
             [
                 Message(0, 1, "Identity, with a fresh challenge", "A2A message/send to the host the agent dialled"),
                 Message(1, 0, "Challenge signed by the agent wallet", "", codes="seller-proof/v2 | token | host | challenge"),
-                Message(0, 2, "Who is token 1659?", "Owner, agent wallet and status; every badge check true; the card's service endpoints"),
+                Message(0, 2, "Who is token 2346?", "Owner, agent wallet and status; every badge check true; the card's service endpoints"),
                 Message(0, 0, "The host must be the card's endpoint", "Otherwise the seller is refused", codes="IMPOSTOR_SELLER RELAYED_SELLER_PROOF"),
             ],
         ),
@@ -894,7 +894,7 @@ def handshake(p: Palette) -> Image.Image:
             "The seller checks the fan agent",
             [
                 Message(0, 1, "A signed entry with a Fan Pass proof", "Signed over method, host, path, body hash, time and nonce"),
-                Message(1, 2, "Who is token 1660?", "The signature must verify with the registered agent wallet"),
+                Message(1, 2, "Who is token 2344?", "The signature must verify with the registered agent wallet"),
                 Message(1, 3, "Mandate, revocation and allowance", "Consent anchored from the fan's own account; one allowance per identity document per organiser"),
                 Message(1, 0, "Entry recorded, or a reason code", "Every refusal has a stable code", codes="ALLOWANCE_SHARED MANDATE_REVOKED"),
             ],

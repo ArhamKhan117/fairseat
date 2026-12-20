@@ -56,8 +56,8 @@ Payment is x402 in a stablecoin, straight to the organiser, with the fee sponsor
 | What | Where |
 |---|---|
 | Web app | [fairseat-app.vercel.app](https://fairseat-app.vercel.app): a landing page, and a dashboard with drops, public draw recompute, reconcile, your tickets, agents, door check, organiser console and status |
-| Box office (seller agent 1659) | [box.34-88-206-175.sslip.io](https://box.34-88-206-175.sslip.io/health) |
-| Last-call seller (agent 1678) | [lastcall.34-88-206-175.sslip.io](https://lastcall.34-88-206-175.sslip.io/health) |
+| Box office (seller agent 2346) | [box.34-88-206-175.sslip.io](https://box.34-88-206-175.sslip.io/health) |
+| Last-call seller (agent 2347) | [lastcall.34-88-206-175.sslip.io](https://lastcall.34-88-206-175.sslip.io/health) |
 | Attestor (enrolment and Fan Pass) | [attestor.34-88-206-175.sslip.io](https://attestor.34-88-206-175.sslip.io/health) |
 | Draw service | [draw.34-88-206-175.sslip.io](https://draw.34-88-206-175.sslip.io/health) |
 | Agent Cards and credential metadata | [fairseat-indol.vercel.app](https://fairseat-indol.vercel.app) |
@@ -139,7 +139,7 @@ npx tsx scripts/recompute-draw.ts 16
 The fan agent verifies both live sellers (registry entry, badge, and a fresh challenge signed by each seller's agent wallet naming its own host) and lists their drops:
 
 ```bash
-FAIRSEAT_BOX_OFFICE_URL=https://box.34-88-206-175.sslip.io FAIRSEAT_LAST_CALL_URL=https://lastcall.34-88-206-175.sslip.io FAIRSEAT_AGENT_DIR=/tmp/fairseat-agent npx tsx scripts/agent.ts fan_a_agent 1660 find_drops
+FAIRSEAT_BOX_OFFICE_URL=https://box.34-88-206-175.sslip.io FAIRSEAT_LAST_CALL_URL=https://lastcall.34-88-206-175.sslip.io FAIRSEAT_AGENT_DIR=/tmp/fairseat-agent npx tsx scripts/agent.ts fan_a_agent 2344 find_drops
 ```
 
 An impostor that relays the agent's challenge to the real box office and hands back its genuine signature is refused with `RELAYED_SELLER_PROOF`; start it, then point the agent at it:
@@ -149,7 +149,7 @@ FAIRSEAT_BOX_OFFICE_URL=https://box.34-88-206-175.sslip.io npx tsx scripts/e2e/i
 ```
 
 ```bash
-FAIRSEAT_BOX_OFFICE_URL=http://localhost:7198 FAIRSEAT_LAST_CALL_URL=https://lastcall.34-88-206-175.sslip.io FAIRSEAT_AGENT_DIR=/tmp/fairseat-agent npx tsx scripts/agent.ts fan_a_agent 1660 find_drops
+FAIRSEAT_BOX_OFFICE_URL=http://localhost:7198 FAIRSEAT_LAST_CALL_URL=https://lastcall.34-88-206-175.sslip.io FAIRSEAT_AGENT_DIR=/tmp/fairseat-agent npx tsx scripts/agent.ts fan_a_agent 2344 find_drops
 ```
 
 ### Set up
@@ -211,7 +211,21 @@ npx tsx scripts/e2e/core-flow.ts
 
 ### From an AI assistant
 
-Use the fan agent from Claude Code: this repository's `.mcp.json` registers it as `fairseat-fan` (pointed at the hosted services) together with Concordium's hosted Agent Registry MCP, and `agents/fan-agent/SKILL.md` tells an agent how to use it.
+Set up your own agent with one command; it needs Node 22 and Concordium Wallet for Web on testnet:
+
+```bash
+npx -y https://fairseat-app.vercel.app/fan-1.1.0.tgz setup
+```
+
+You give the agent its own wallet account, then approve three Agent Registry transactions from your main account on a page of the web app.
+Then add it to Claude Code, or run the part after `--` from any assistant that supports MCP:
+
+```bash
+claude mcp add fairseat-fan -- npx -y https://fairseat-app.vercel.app/fan-1.1.0.tgz
+```
+
+`agents/fan-agent/SKILL.md` tells an agent how to use it.
+From a checkout, `.mcp.json` registers the same agent together with Concordium's hosted Agent Registry MCP.
 Other agents can start from [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt).
 
 ## On chain (testnet)
@@ -221,9 +235,9 @@ Other agents can start from [AGENTS.md](AGENTS.md) and [llms.txt](llms.txt).
 | Drops contract (also the CIS-4 ticket registry) | [`<13274,0>`](https://ccdexplorer.io/testnet/instance/13274/0), version 3.0.0 (paged draw, up to 100,000 entries a drop), verifiable build, module `68e4dd84...` |
 | Earlier drops contract versions, still readable | 2.0.0 [`<13272,0>`](https://ccdexplorer.io/testnet/instance/13272/0) and 1.0.0 [`<13214,0>`](https://ccdexplorer.io/testnet/instance/13214/0) |
 | Fan Pass registry (CIS-4) | [`<13213,0>`](https://ccdexplorer.io/testnet/instance/13213/0) |
-| Box office agent | Agent Registry token 1659, badge `JyP9WD3uuaq55YXnzeWag` |
-| Last-call seller agent | token 1678, badge `JyP9WZr4c5Jhqv3gzSZpG` |
-| Fan agents | 1660 (Freja), 1677 (Freja's second agent), 1676 (Mads) |
+| Box office agent | Agent Registry token 2346, badge `JyP9UgQec45ATJfik9Cfp` |
+| Last-call seller agent | token 2347, badge `JyP9UhW8Y5a6HRuUxxDPs` |
+| Fan agents | 2344 (Freja), 2348 (Freja's second agent), 2345 (Mads) |
 | Payment token | EUDemo (allow-listed PLT) |
 
 Every run of `scripts/e2e/core-flow.ts` prints a CCDExplorer link for each transaction it makes.
@@ -241,6 +255,9 @@ Drop 2 among them was created by another account to show the box office refusing
 On 7 December a deploy that split the services' storage lost the hosted services' own records (listings, reservation rows, draw records).
 Drops 7 to 9 were re-listed with terms rebuilt from chain data (each matching its anchored hash), and their on-chain records are complete, but the services no longer hold rows for their purchases.
 Scale-test drop 10 was cancelled once the test ended, because its synthetic winners can never buy.
+Drops 7 to 20 were sold for the first demo organiser account by its seller agents 1659 and 1678.
+From drop 23 the hosted services sell for a second demo organiser account, as agents 2346 and 2347, on the same contracts.
+Drops 17, 21 and 22 are on chain but not listed; drops 23 and 24 took their place.
 
 ## Judges' guide
 
@@ -304,12 +321,13 @@ A fan who buys one ticket costs the organiser about 0.26 EUR in network fees, an
 That is far below a typical ticketing service fee, so the organiser can absorb it.
 
 **What a fan does.**
-Once: get a Concordium identity in the Concordium ID App or wallet (a real identity provider checks a document), register their agent in the Agent Registry, and approve the mandate on the enrolment page.
+Once: get a Concordium identity in the Concordium ID App or wallet (a real identity provider checks a document), set up their agent with one command and three wallet approvals, and approve the mandate on the enrolment page.
 After that the fan's agent enters and buys on its own; the fan only signs again when the mandate expires.
 
 **Who registers a fan's agent.**
 In production the fan never runs a script: the AI assistant or app that hosts the fan's agent registers it in the Agent Registry with the fan's wallet as owner (one approval in the wallet), gives it its own low-balance wallet, and pins its card; the enrolment page then does the one-time proof and the mandate.
-Today that registration is a developer step (`scripts/spikes/registry.ts`), and the fan agent runs from this repository.
+Today the fan does it with the `setup` command: the agent signs with its own account, the fan's wallet registers it, links that account and publishes its card, and the agent asks the fan to confirm the owner account before it signs.
+The attestor hosts the agent's card and never sees a private key.
 
 **Making entries auditable.**
 Each entry carries a proof hash on chain.
@@ -327,13 +345,13 @@ A ticket is admitted by the seller that sold it (the contract lets only a drop's
 | Payment token | EUDemo, testnet only | A mainnet stablecoin with real supply: StablR EURR or USDR are listed on mainnet today ([wallet proxy](https://wallet-proxy.mainnet.concordium.software/v0/plt/tokens)) |
 | Fees | The facilitator and sponsor run with a CCD float | The organiser tops up the float; the seller agents hold about a month of contract fees and warn below 200 CCD |
 | Agent spend limits | Enforced by the agent, each seller and the x402 client | Also on chain with Protocol-Level Locks once Concordium ships them |
-| Operations | One VM, each service in its own container with its own data volume (so no seller can read the draw service's unrevealed secrets), SQLite files and `sslip.io` hostnames | A managed database with backups, the draw secrets in a key store, monitoring, and a real domain |
+| Operations | One VM, each service in its own container with its own data volume (so no seller can read the draw service's unrevealed secrets), SQLite files with daily disk snapshots kept for 14 days, a health check every 30 minutes (`.github/workflows/health.yml`), and `sslip.io` hostnames | A managed database with point-in-time backups, the draw secrets in a key store, monitoring, and a real domain |
 | Contract | Deployed from a verifiable build with no upgrade entrypoint, so what is reviewed is exactly what runs | An independent audit; each new version is a new instance (three so far on testnet), so the version a drop runs on never changes under it |
 | Scale | The paged draw handles up to 100,000 entries a drop | Beyond that a drop would need a second level, such as a Merkle commitment to the entry list |
 
 ## Repository
 
-<img src="assets/readme/repository.png" alt="What runs where, in three columns. Agents and clients: the fan agent, an MCP server with 10 tools that pays only within its mandate and signs with its own key, and the web app. Services: the seller agents (box office 1659 and last call 1678), the draw service, and the attestor and facilitator. On chain: the drops contract at 13274,0, also the CIS-4 ticket registry, with 81 tests and a verifiable build, Concordium's hosted Agent Registry and Verify and Access, and the Fan Pass registry." width="960">
+<img src="assets/readme/repository.png" alt="What runs where, in three columns. Agents and clients: the fan agent, an MCP server with 10 tools that pays only within its mandate and signs with its own key, and the web app. Services: the seller agents (box office 2346 and last call 2347), the draw service, and the attestor and facilitator. On chain: the drops contract at 13274,0, also the CIS-4 ticket registry, with 81 tests and a verifiable build, Concordium's hosted Agent Registry and Verify and Access, and the Fan Pass registry." width="960">
 
 <img src="assets/readme/tree.png" alt="The annotated file tree: contracts/drops with lib.rs, 81 integration tests, SPEC.md, NOTES.md and the verifiable source archives highlighted; then the shared TypeScript in packages/core, the four services with their ports, the fan agent, the web app, the cards site, the Web3 ID issuer CLI, the scripts including verify.ts and the e2e flows, deploy and the threat model." width="960">
 

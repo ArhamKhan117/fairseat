@@ -27,7 +27,7 @@ Everything runs on Concordium testnet, where identities are typed in by the test
 
 ### Many agents for one fan
 - Each agent gets its own Fan Pass, but every pass of one fan carries the same fan id, so all of a fan's agents share one allowance.
-- The second agent's entry is refused with `ALLOWANCE_SHARED`; the end-to-end script shows it with agents 1660 and 1677 of the same fan.
+- The second agent's entry is refused with `ALLOWANCE_SHARED`; the end-to-end script shows it with two agents of the same fan, 2344 and 2348.
 
 ### A bot without a badge, or a copied badge
 - Every agent request is signed with the account registered as the agent's agentWallet, over the method, the receiving service's host, the path, the body hash, a timestamp and a nonce, so a request signed for one seller cannot be replayed at another.
@@ -36,7 +36,7 @@ Everything runs on Concordium testnet, where identities are typed in by the test
 - Unsigned requests are refused with `NO_AGENT_SIGNATURE`, a copied badge signed with another key with `WRONG_AGENT_KEY`, and a replayed request with `REPLAYED_AGENT_SIGNATURE`.
 
 ### An impostor seller
-- Before entering or paying, the fan's agent sends the seller a fresh challenge and requires a signature by agent 1659's registered wallet, plus the full badge check (registry entry, active, card URL, card bytes, owner).
+- Before entering or paying, the fan's agent sends the seller a fresh challenge and requires a signature by the seller agent's registered wallet, plus the full badge check (registry entry, active, card URL, card bytes, owner).
 - A server that copies the box office's listings and badge but not its key is refused with `IMPOSTOR_SELLER`.
 - A server that relays the challenge to the real box office and hands back its genuine signature is refused with `RELAYED_SELLER_PROOF`: the seller signs its own configured host, and the agent compares it with the host it dialled.
 - The dialled host must also be a service endpoint in the seller's card, whose bytes are pinned in the registry (`SELLER_NOT_IN_CARD`); localhost is allowed for development.
@@ -86,6 +86,13 @@ Everything runs on Concordium testnet, where identities are typed in by the test
 ### Listing someone else's drop
 - Anyone can create a drop on chain and name a seller as its operator, but a seller lists only drops created by the organiser it sells for (`NOT_OUR_ORGANISER`).
 - Payment and refund hashes are recorded per organiser in the contract, so a drop created by someone else cannot use up a fan's real payment hash and block its confirmation.
+
+### Taking over an agent during setup
+- A setup link only lets someone offer to own the agent; it gives no access to the agent's account.
+- The agent reads the owner from the Agent Registry, shows it to the fan in their own terminal, and signs only after the fan confirms that the account is theirs.
+- The agent builds the `setAgentWallet` message itself from the registry's state, so neither the web page nor the attestor can get it to sign anything else; the signature is tied to one agent, one owner, one nonce and a deadline.
+- The agent's account is separate from the fan's, so a stolen agent key exposes only the money in that account and the tickets the agent holds, and the fan can revoke the mandate from their own account.
+- The attestor hosts the agent's card; the registry pins its hash, so a changed card fails the badge check.
 
 ### Flooding the services
 - Every service applies a per-client request budget, with a lower one for writes.

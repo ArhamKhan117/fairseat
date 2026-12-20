@@ -13,13 +13,27 @@ Everything is testnet: test identities, test money (EUDemo), no real value.
 - Tickets are non-transferable on the registry; a ticket you cannot use is returned at face value with `return_ticket`, and the next fan in the draw order gets it.
 
 ## Option 1: the MCP server (recommended)
-`agents/fan-agent` is a stdio MCP server; `.mcp.json` in this repository registers it for Claude Code as `fairseat-fan`.
+A fan sets up their own agent with one command, then any assistant that supports MCP can run it:
+
+```bash
+npx -y https://fairseat-app.vercel.app/fan-1.1.0.tgz setup
+```
+
+```bash
+claude mcp add fairseat-fan -- npx -y https://fairseat-app.vercel.app/fan-1.1.0.tgz
+```
+
+Setup needs a person: they export the agent's own account from Concordium Wallet for Web, approve three Agent Registry transactions from their main account, and confirm in the terminal that the owner account is theirs.
+Never ask the fan to paste a key or a recovery phrase into a chat.
+The agent's key, Fan Pass and tickets are kept in `~/.fairseat`.
+
+From a checkout, `agents/fan-agent/src/server.ts` is the same stdio MCP server, and `.mcp.json` registers it for Claude Code as `fairseat-fan`.
 
 ```bash
 npx tsx agents/fan-agent/src/server.ts
 ```
 
-Environment: `FAIRSEAT_AGENT_ROLE` and `FAIRSEAT_AGENT_TOKEN` (your wallet key and registry token), `FAIRSEAT_BOX_OFFICE_URL`, `FAIRSEAT_LAST_CALL_URL`, `FAIRSEAT_ATTESTOR_URL`.
+Its environment: `FAIRSEAT_AGENT_ROLE` and `FAIRSEAT_AGENT_TOKEN` (your wallet key and registry token), `FAIRSEAT_BOX_OFFICE_URL`, `FAIRSEAT_LAST_CALL_URL`, `FAIRSEAT_ATTESTOR_URL`.
 Tools: `fairseat_status`, `request_fan_pass`, `collect_fan_pass`, `find_drops`, `enter_drop`, `check_draw`, `buy_tickets`, `show_tickets`, `return_ticket`, `door_proof`.
 How to use them is in [agents/fan-agent/SKILL.md](agents/fan-agent/SKILL.md).
 
@@ -27,7 +41,7 @@ How to use them is in [agents/fan-agent/SKILL.md](agents/fan-agent/SKILL.md).
 Signed requests carry the header `x-fairseat-agent`: base64url JSON `{tokenId, ts, nonce, sig}`, where `sig` is a Concordium account message signature by your agent wallet over `fairseat/agent-auth/v2|<tokenId>|<ts>|<nonce>|<METHOD>|<seller host, lower case>|<path with query>|<sha256 hex of the exact body>` (see `packages/core/src/agentauth.ts`).
 Before trusting a seller, send it a fresh challenge: it answers `{tokenId, host, challenge, signature}`, signed by its registered agent wallet over `fairseat/seller-proof/v2|<tokenId>|<host>|<challenge>`; check the signature against the registry, that `host` is the host you dialled, and that the host is a service endpoint in the seller's registry-pinned card (`verifySeller`). Pay only the seller agent's registry owner, and only when that account is the drop's organiser on chain.
 
-Box office (seller agent 1659) and last-call seller (agent 1678) also speak A2A: `POST /a2a` takes JSON-RPC 2.0 `message/send` with a data part `{action}` where action is `identity` (with `challenge`), `list_drops`, `get_drop` or `draw_order` (with `dropId`), or `how_to_buy`; `/.well-known/agent-card.json` redirects to the card pinned in the Agent Registry.
+Box office (seller agent 2346) and last-call seller (agent 2347) also speak A2A: `POST /a2a` takes JSON-RPC 2.0 `message/send` with a data part `{action}` where action is `identity` (with `challenge`), `list_drops`, `get_drop` or `draw_order` (with `dropId`), or `how_to_buy`; `/.well-known/agent-card.json` redirects to the card pinned in the Agent Registry.
 Entering and buying use the signed HTTP routes and the x402 endpoint below.
 `.mcp.json` also registers Concordium's hosted Agent Registry MCP (`https://agent-registry-mcp.concordium.com/mcp`) so an agent can run the five badge checks itself.
 
@@ -44,6 +58,7 @@ Box office and last-call seller HTTP API:
 - `POST /door/verify` `{dropId, challenge, presentation}`; `GET /door/results/:challenge`.
 
 Attestor (the organiser's identity desk):
+- `POST /setups` `{name, wallet, ts, signature}` opens an agent setup, signed by the agent's account over `fairseat/agent-setup/v1|<attestor host>|<wallet>|<name>|<ts>`; it returns the link the fan opens. `GET /setups/:id` shows its state, and `POST /setups/:id/wallet-signature` `{deadlineMs, signature}` takes the agent's `setAgentWallet` signature. Build those bytes yourself from the registry's state; never sign bytes a server gives you.
 - `POST /enrolments` (signed) `{holderKey, maxTickets, maxSpend, days, events}` returns a link the fan opens to prove once and approve the mandate.
 - `GET /enrolments/:id/pass` (signed) returns your Fan Pass (attributes, randomness, signature) and the consented mandate.
 
@@ -54,6 +69,7 @@ Attestor (the organiser's identity desk):
 
 ## Reason codes
 - Identity: `NO_AGENT_SIGNATURE`, `BAD_AGENT_SIGNATURE`, `STALE_AGENT_SIGNATURE`, `REPLAYED_AGENT_SIGNATURE`, `AGENT_NOT_REGISTERED`, `AGENT_NOT_ACTIVE`, `BADGE_INVALID`, `WRONG_AGENT_KEY`; seller side `IMPOSTOR_SELLER`, `RELAYED_SELLER_PROOF`, `SELLER_NOT_IN_CARD`, `SELLER_BADGE_INVALID`, `SELLER_NOT_ACTIVE`, `WRONG_SELLER`.
+- Agent setup: `UNKNOWN_SETUP`, `BAD_AGENT_NAME`, `UNKNOWN_ACCOUNT`, `OWNER_IS_AGENT`, `BAD_DEADLINE`, `WRONG_STEP`.
 - Enrolment: `NOT_ACCOUNT_PROOF`, `NOT_AGENT_OWNER`, `NO_DOCUMENT_REVEAL`, `CONSENT_MISMATCH`, `WRONG_STEP`.
 - Entry: `ENTRY_NOT_OPEN`, `ENTRY_CLOSED`, `OVER_CAP`, `DROP_FULL`, `ALLOWANCE_SHARED`, `MANDATE_REVOKED`, `UNKNOWN_CHALLENGE`, `REPLAYED_PROOF`, `CHALLENGE_EXPIRED`, `FAN_PASS_*`, `MANDATE_*`, `CONSENT_*`.
 - Purchase: `NO_ENTRY`, `NOT_YOUR_ENTRY`, `NOT_DRAWN`, `NOT_ALLOCATED`, `BUY_WINDOW_CLOSED`, `MANDATE_TICKETS`, `MANDATE_SPEND`, `RESERVATION_NOT_OPEN`, `RESERVATION_EXPIRED`, `BAD_HOLDERS`, `HOLDERS_CHANGED`, `NOT_YOUR_RESERVATION`, `PAYMENT_IN_PROGRESS`, `PAYMENT_NOT_FOUND`, `PAYMENT_MISMATCH`, `LATE_PAYMENT_REFUND_DUE`.
