@@ -12,6 +12,7 @@ const AgentsPage = lazy(() => import('./app/Agents').then((m) => ({ default: m.A
 const DropPage = lazy(() => import('./pages/Drop').then((m) => ({ default: m.DropPage })));
 const DoorPage = lazy(() => import('./pages/Door').then((m) => ({ default: m.DoorPage })));
 const EnrolPage = lazy(() => import('./pages/Enrol').then((m) => ({ default: m.EnrolPage })));
+const SetupPage = lazy(() => import('./pages/Setup').then((m) => ({ default: m.SetupPage })));
 const FanPage = lazy(() => import('./pages/Fan').then((m) => ({ default: m.FanPage })));
 const OrganiserPage = lazy(() => import('./pages/Organiser').then((m) => ({ default: m.OrganiserPage })));
 const ReconcilePage = lazy(() => import('./pages/Reconcile').then((m) => ({ default: m.ReconcilePage })));
@@ -55,6 +56,7 @@ export function App() {
                     <Route path="fan" element={<FanPage />} />
                     <Route path="agents" element={<AgentsPage />} />
                     <Route path="enrol/:id" element={<EnrolPage />} />
+                    <Route path="setup/:id" element={<SetupPage />} />
                     <Route path="organiser" element={<OrganiserPage />} />
                     <Route path="door" element={<DoorIndexPage />} />
                     <Route path="door/:dropId" element={<DoorPage />} />

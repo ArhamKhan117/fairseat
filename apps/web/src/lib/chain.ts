@@ -39,12 +39,15 @@ export type DropsSchema = { base64: string; buffer: ArrayBuffer; source: 'env' |
 const schemaCache = new Map<string, Promise<DropsSchema>>();
 
 /** The drops contract's module schema: VITE_DROPS_SCHEMA if set, else the schema embedded in the deployed module. */
-export function dropsSchema(contract: ContractIndex): Promise<DropsSchema> {
+export const dropsSchema = (contract: ContractIndex): Promise<DropsSchema> =>
+    config.dropsSchema ? Promise.resolve({ base64: config.dropsSchema, buffer: fromBase64(config.dropsSchema), source: 'env' }) : contractSchema(contract);
+
+/** The schema embedded in the module of any contract instance. */
+export function contractSchema(contract: ContractIndex): Promise<DropsSchema> {
     const key = `${contract.index},${contract.subindex}`;
     let p = schemaCache.get(key);
     if (!p) {
         p = (async (): Promise<DropsSchema> => {
-            if (config.dropsSchema) return { base64: config.dropsSchema, buffer: fromBase64(config.dropsSchema), source: 'env' };
             const { ContractAddress, ModuleReference } = await import('@concordium/web-sdk');
             const g = await grpc();
             const info = await g.getInstanceInfo(ContractAddress.create(contract.index, contract.subindex)).catch((e: unknown) => {

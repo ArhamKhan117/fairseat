@@ -7,13 +7,14 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import * as esbuild from 'esbuild';
-import { createAccountCommitmentInputWithHdWallet, CredentialRegistrationId, signMessage, Transaction, TransactionHash } from '@concordium/web-sdk';
+import { ContractName, createAccountCommitmentInputWithHdWallet, CredentialRegistrationId, EntrypointName, Parameter, serializeUpdateContractParameters, signMessage, Transaction, TransactionHash } from '@concordium/web-sdk';
 import { VerifiablePresentationV1, VerificationRequestV1 } from '@concordium/web-sdk/wasm';
 import { GENESIS_HASH, grpc, isAlias, jsonReplacer, NETWORK, taggedReviver } from '@fairseat/core/chain';
 import { DropsClient } from '@fairseat/core/drops';
 import { findAccount, hdWallet } from '@fairseat/core/keystore';
 import { credIdFor } from '@fairseat/core/proofs';
-import { signerFor } from '@fairseat/core/tx';
+import { REGISTRY } from '@fairseat/core/registry';
+import { signerFor, updateContract } from '@fairseat/core/tx';
 
 const PORT = 5199;
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -134,13 +135,22 @@ app.post('/send-sponsored', async (req, res, next) => {
     }
 });
 
-// Contract updates; the stand-in supports the drops contract's createDrop from the organiser account.
+// Contract updates; the stand-in supports the drops contract's createDrop from the organiser account, and the three
+// Agent Registry updates of the agent setup page, serialized from the schema the page passed, as the real wallet does.
+const REGISTRY_UPDATES = ['CIS-8004.register', 'CIS-8004.setAgentWallet', 'CIS-8004.setAgentURI'];
 app.post('/send-transaction', async (req, res, next) => {
     try {
         const role = roleOf(req);
-        const { account, payload, parameters } = body(req);
+        const { account, payload, parameters, schema } = body(req);
         sameAccount(role, account);
         const receive = String(payload?.receiveName?.value ?? payload?.receiveName ?? '');
+        if (REGISTRY_UPDATES.includes(receive)) {
+            const [contract, entrypoint] = [receive.slice(0, receive.indexOf('.')), receive.slice(receive.indexOf('.') + 1)];
+            const parameter = serializeUpdateContractParameters(ContractName.fromString(contract!), EntrypointName.fromString(entrypoint!), parameters, Uint8Array.from(Buffer.from(String(schema?.value), 'base64')).buffer);
+            const tx = await updateContract(role, { ...REGISTRY.cis8004, receiveName: receive, parameterHex: Parameter.toHexString(parameter), energy: BigInt(payload?.maxContractExecutionEnergy?.value ?? payload?.maxContractExecutionEnergy ?? 30000) });
+            note(role, `sendTransaction ${entrypoint}`, tx.hash);
+            return res.json({ txHash: tx.hash });
+        }
         if (receive !== 'fairseat_drops.createDrop') throw new Error(`stand-in supports only fairseat_drops.createDrop, got ${receive}`);
         const tx = await new DropsClient().createDrop(role, parameters);
         note(role, 'sendTransaction createDrop', tx.hash);

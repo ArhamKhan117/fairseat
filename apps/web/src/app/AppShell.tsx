@@ -46,6 +46,8 @@ function routeMeta(pathname: string): { crumbs: [string, string]; title: string 
             return { crumbs: ['Workspace', 'Agents'], title: 'Agents' };
         case 'enrol':
             return { crumbs: ['Workspace', 'Fan'], title: 'Enrol your agent' };
+        case 'setup':
+            return { crumbs: ['Workspace', 'Agents'], title: 'Set up your agent' };
         case 'organiser':
             return { crumbs: ['Organiser', 'Console'], title: 'Organiser console' };
         case 'door':

@@ -333,7 +333,7 @@ export function AgentsPanel() {
                                     </td>
                                     <td className="num">
                                         {a.card ? (
-                                            <a href={`${config.site}/${a.card}`} target="_blank" rel="noopener noreferrer" className="mono tiny" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
+                                            <a href={a.card} target="_blank" rel="noopener noreferrer" className="mono tiny" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, whiteSpace: 'nowrap' }}>
                                                 card <Icon name="external" className="ext" />
                                             </a>
                                         ) : (

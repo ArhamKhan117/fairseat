@@ -8,59 +8,53 @@ import { AgentsPanel } from './Overview';
 
 const gh = (path: string) => `${config.repo}/blob/main/${path}`;
 
+const SETUP = `npx -y ${config.fanAgentPackage} setup`;
+const ADD = `claude mcp add fairseat-fan -- npx -y ${config.fanAgentPackage}`;
+
 const STEPS: { title: string; body: React.ReactNode }[] = [
     {
-        title: 'Register the agent',
-        body: (
-            <>
-                In Concordium's Agent Registry on testnet, with its own agent wallet and a valid badge. Sellers refuse requests that are not signed by a registered agent
-                wallet.
-            </>
-        ),
+        title: 'Give the agent its own account',
+        body: <>In Concordium Wallet for Web on testnet, add a second account and export its key file. The agent can only ever spend what you put in that account.</>,
     },
-    { title: 'Add the Fairseat MCP server', body: <>Use the configuration below. The agent's wallet key stays with the agent; the server signs every request with it.</> },
     {
-        title: 'Ask for a Fan Pass',
-        body: (
-            <>
-                The agent calls <code>request_fan_pass</code> with the limits you want and gives you a link to an enrolment page on this site.
-            </>
-        ),
+        title: 'Run the setup command',
+        body: <>It needs Node 22. It asks for that file and a name, then opens a page on this site.</>,
     },
-    { title: 'Prove once and approve the mandate', body: <>From your own wallet: a private proof of age and residence, then the mandate, anchored with the fee sponsored.</> },
     {
-        title: 'Let the agent work',
+        title: 'Approve three steps in your wallet',
+        body: <>Your main account registers the agent, links its account and publishes its Verified by Concordium badge.</>,
+    },
+    {
+        title: 'Add it to your assistant and set its limits',
+        body: <>Ask it for a Fairseat Fan Pass. It gives you a link where you prove your age and residence once and approve what it may spend.</>,
+    },
+    {
+        title: 'Let it work',
         body: (
             <>
-                <code>find_drops</code>, <code>enter_drop</code>, <code>check_draw</code>, <code>buy_tickets</code> and, at the door, <code>door_proof</code>. Your tickets show
-                under <Link to="/fan">My tickets</Link>.
+                Ask it to find drops, enter a draw and buy what it wins. Your tickets show under <Link to="/fan">My tickets</Link>.
             </>
         ),
     },
 ];
 
+function Command({ title, value }: { title: string; value: string }) {
+    return (
+        <div className="stack">
+            <div className="card-head" style={{ marginBottom: 0 }}>
+                <h3>{title}</h3>
+                <CopyButton value={value} label="Copy" />
+            </div>
+            <pre className="command">
+                {value}
+            </pre>
+        </div>
+    );
+}
+
 export function AgentsPage() {
     useTitle('Agents');
-    const mcp = JSON.stringify(
-        {
-            mcpServers: {
-                'fairseat-fan': {
-                    command: 'npx',
-                    args: ['tsx', 'agents/fan-agent/src/server.ts'],
-                    env: {
-                        FAIRSEAT_AGENT_ROLE: '<your agent role>',
-                        FAIRSEAT_AGENT_TOKEN: '<your registry token id>',
-                        FAIRSEAT_BOX_OFFICE_URL: config.boxOfficeUrl,
-                        FAIRSEAT_LAST_CALL_URL: config.lastCallUrl,
-                        FAIRSEAT_ATTESTOR_URL: config.attestorUrl,
-                    },
-                },
-                'concordium-agent-registry': { type: 'http', url: `${config.registryApi}/mcp` },
-            },
-        },
-        null,
-        2,
-    );
+    const mcp = JSON.stringify({ mcpServers: { 'fairseat-fan': { command: 'npx', args: ['-y', config.fanAgentPackage] } } }, null, 2);
     return (
         <div className="wrap">
             <div className="page-head">
@@ -73,7 +67,7 @@ export function AgentsPage() {
             <div className="grid-2 section" style={{ alignItems: 'start' }}>
                 <section className="card">
                     <div className="card-head">
-                        <h2>Bring your own agent</h2>
+                        <h2>Set up your own agent</h2>
                         <a className="btn btn-ghost btn-sm" href={gh('AGENTS.md')} target="_blank" rel="noopener noreferrer">
                             AGENTS.md <Icon name="external" />
                         </a>
@@ -92,17 +86,12 @@ export function AgentsPage() {
                         ))}
                     </ol>
                 </section>
-                <section className="card">
-                    <div className="card-head">
-                        <h2>MCP configuration</h2>
-                        <CopyButton value={mcp} label="Copy configuration" />
-                    </div>
-                    <pre className="challenge-text" style={{ whiteSpace: 'pre', overflowX: 'auto', margin: 0, maxHeight: 420 }}>
-                        {mcp}
-                    </pre>
-                    <p className="muted tiny" style={{ marginTop: 10 }}>
-                        Run from a checkout of the repository. The agent's wallet key goes in <code>FAIRSEAT_KEY_&lt;ROLE&gt;</code>, never in this file. The tools and the
-                        rules an agent must follow are in{' '}
+                <section className="card stack-lg">
+                    <Command title="1. Set up your agent" value={SETUP} />
+                    <Command title="2. Add it to Claude Code" value={ADD} />
+                    <Command title="Or another MCP assistant" value={mcp} />
+                    <p className="muted tiny" style={{ margin: '12px 0 0' }}>
+                        The agent's key stays on your computer, in a folder only you can read. The tools and the rules an agent must follow are in{' '}
                         <a href={gh('agents/fan-agent/SKILL.md')} target="_blank" rel="noopener noreferrer">
                             SKILL.md
                         </a>

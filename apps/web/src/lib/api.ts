@@ -90,12 +90,31 @@ export type Enrolment = {
 
 export type ProofKind = 'account' | 'identity';
 
+export type SetupStatus = 'awaiting-owner' | 'registering' | 'registered' | 'wallet-signed' | 'wallet-set' | 'done';
+/** A fan registering their own agent (services/attestor/src/setup.ts). */
+export type AgentSetup = {
+    id: string;
+    name: string;
+    wallet: string;
+    status: SetupStatus;
+    owner: string | null;
+    tokenId: number | null;
+    badge: string | null;
+    card: string | null;
+    failed?: string[];
+};
+/** An Agent Registry update for the fan's wallet; absent while the registry has not caught up yet. */
+export type RegistryCall = { index: string; subindex: string; receiveName: string; parameters: unknown; energy: string };
+
 export type AttestorHealth = { ok: boolean; service: string; registry: string };
 
 /** The consent response carries tagged-bigint JSON; it is parsed with the reviver so nonce and expiry stay BigInt. */
 export type ConsentOffer = { tx: unknown; mandate: Mandate; mandateHash: string };
 
 export const attestor = {
+    setup: (id: string) => request<AgentSetup>('attestor', config.attestorUrl, `/setups/${encodeURIComponent(id)}`),
+    setupStep: (id: string, step: 'register' | 'registered' | 'wallet' | 'card' | 'finish', body: unknown = {}) =>
+        request<AgentSetup & { call?: RegistryCall }>('attestor', config.attestorUrl, `/setups/${encodeURIComponent(id)}/${step}`, { method: 'POST', body, timeoutMs: 60_000 }),
     health: () => request<AttestorHealth>('attestor', config.attestorUrl, '/health', { timeoutMs: 8_000 }),
     enrolment: (id: string) => request<Enrolment>('attestor', config.attestorUrl, `/enrolments/${encodeURIComponent(id)}`),
     /** `account` (default) asks for a proof from an account; `any` also accepts a proof from the identity (Concordium ID App). */

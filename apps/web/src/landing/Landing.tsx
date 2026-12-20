@@ -320,7 +320,7 @@ const TABS: Tab[] = [
                 <MockRow k="ageOver18" v="yes" />
                 <MockRow k="residence" v="NORDIC" />
                 <MockRow k="organiser" v="fairseat-demo" />
-                <MockRow k="agentId" v="1660" />
+                <MockRow k="agentId" v={String(config.agents[2].token)} />
                 <MockFoot>CIS-4 registry &lt;13213,0&gt;</MockFoot>
             </MockCard>
         ),
@@ -339,7 +339,7 @@ const TABS: Tab[] = [
         img: aqueduct,
         pos: '50% 50%',
         card: (
-            <MockCard title="Seller verified" badge="Agent 1659">
+            <MockCard title="Seller verified" badge={`Agent ${config.agents[0].token}`}>
                 <MockRow k="Role" v="Box office" />
                 <MockRow k="Badge" v="valid" />
                 <MockRow k="Challenge" v="signed by agent wallet" />
@@ -548,9 +548,10 @@ const SNIPPETS: Record<string, { label: string; lines: string[] }> = {
     mcp: {
         label: 'MCP',
         lines: [
-            '# the fan agent as an MCP server (stdio)',
-            'FAIRSEAT_AGENT_ROLE=fan_a_agent FAIRSEAT_AGENT_TOKEN=1660 \\',
-            '  npx tsx agents/fan-agent/src/server.ts',
+            '# set up your own agent, then add it to Claude Code',
+            `npx -y ${config.fanAgentPackage} setup`,
+            'claude mcp add fairseat-fan -- \\',
+            `  npx -y ${config.fanAgentPackage}`,
             '',
             '# tools',
             'fairseat_status   request_fan_pass   collect_fan_pass',
@@ -676,7 +677,7 @@ function Agents() {
                             const v = verdicts[a.badge];
                             const checks = v && v !== 'error' ? badgeChecks(v) : undefined;
                             return (
-                                <a key={a.token} className="agent-row" href={a.card ? `${config.site}/${a.card}` : undefined} target="_blank" rel="noopener noreferrer">
+                                <a key={a.token} className="agent-row" href={a.card} target="_blank" rel="noopener noreferrer">
                                     <span className="agent-token mono">{a.token}</span>
                                     <span className="agent-who">
                                         <b>{a.role}</b>

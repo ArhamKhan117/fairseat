@@ -23,6 +23,11 @@ const REASONS: Record<string, string> = {
     BAD_MANDATE: 'The proposed mandate limits are out of range.',
     NOT_YOUR_ENROLMENT: 'This enrolment belongs to another agent.',
 
+    // Attestor: agent setup
+    UNKNOWN_SETUP: 'This setup link is not known. Run the setup command again for a fresh link.',
+    OWNER_IS_AGENT: "This is the agent's own account. Switch the wallet to your main account; the agent keeps its separate one.",
+    UNKNOWN_ACCOUNT: 'This account is not on Concordium testnet.',
+
     // Box office
     UNKNOWN_DROP: 'This drop is not listed at the box office.',
     TERMS_HASH_MISMATCH: 'These terms do not hash to the terms hash anchored on chain for this drop.',
