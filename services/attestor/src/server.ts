@@ -12,8 +12,9 @@ import { explorer, grpc, isAlias, jsonReplacer, taggedReplacer } from '@fairseat
 import { createApp, errorHandler, openDb, persistAgentNonces, Refusal, requireAgent } from '@fairseat/core/service';
 import { signerFor } from '@fairseat/core/tx';
 import { anchorEnrolmentRequest, fanKey, organiserSecret, revealedValues, verifyAndAnchor } from '@fairseat/core/v1';
-import { fanPassRegistry, FANPASS_TYPE } from '@fairseat/core/web3id';
+import { deployments, fanPassRegistry, FANPASS_TYPE } from '@fairseat/core/web3id';
 import { PAYMENT_TOKEN } from '@fairseat/core/x402';
+import { mountSetup } from './setup.js';
 
 const PORT = Number(process.env.ATTESTOR_PORT ?? 7101);
 const WEB_URL = process.env.FAIRSEAT_WEB_URL ?? 'http://localhost:5173';
@@ -261,9 +262,11 @@ app.get('/enrolments/:id/pass', async (req, res) => {
     res.json({ status: 'issued', pass: JSON.parse(e.pass!), mandate: JSON.parse(e.mandate), mandateHash: e.mandate_hash, consentTx: e.consent_tx });
 });
 
+mountSetup(app, db, { publicUrl: PUBLIC_URL, webUrl: WEB_URL });
+
 app.use(errorHandler('attestor'));
 
 // Fail fast on configuration, before accepting enrolments.
-await agentOf(Number(process.env.FAIRSEAT_SELF_CHECK_AGENT ?? 1660)).catch((err) => console.warn('registry reachable check failed:', err.message));
+await agentOf(Number(process.env.FAIRSEAT_SELF_CHECK_AGENT ?? deployments().agents.boxOffice.token)).catch((err) => console.warn('registry reachable check failed:', err.message));
 fanPassRegistry();
 app.listen(PORT, () => console.log(`attestor on http://localhost:${PORT} (web ${WEB_URL})`));

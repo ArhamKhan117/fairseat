@@ -151,3 +151,41 @@ describe('returnMessage (the bytes a holder signs to return a ticket, contract v
         assert.equal(m.length, 79);
     });
 });
+
+describe('agent setup', async () => {
+    const { parseAccountExport, setAgentWalletBytes, signWalletBinding, validAgentName, walletBindingSigned } = await import('../src/setup.js');
+    const { ed25519 } = await import('@noble/curves/ed25519');
+    const keyHex = '07'.repeat(32);
+    const publicKey = Buffer.from(ed25519.getPublicKey(Buffer.from(keyHex, 'hex'))).toString('hex');
+    // Agent 1676 on testnet, with the canonical bytes Concordium's hosted Agent Registry service returns for it.
+    const binding = { tokenId: 1676, owner: '4Qa8aArrUCazC4MgStzEVAdJWc6q4MBduR6D2RTY3grUXpuSxy', wallet: '4UaWjeXBgg31nkMyQxZER69RDM33nm5ksZrCX329FQLJz7kEfZ', nonce: 1, deadlineMs: 1893456000000 };
+    const exported = (value: object, environment = 'testnet') => JSON.stringify({ type: 'concordium-browser-wallet-account', v: 0, environment, value });
+    const keys = (signKey: string, verifyKey = publicKey) => ({ accountKeys: { threshold: 1, keys: { 0: { threshold: 1, keys: { 0: { signKey, verifyKey } } } } }, address: AGENT });
+
+    it('builds the setAgentWallet message byte for byte as the registry service does', () =>
+        assert.equal(
+            setAgentWalletBytes(binding).toString('hex'),
+            '4349532d383030342f76312f7365744167656e7457616c6c65748c06000000000000c09c0fcfe8a7773bcfc40d7c0dd67b63e485447faafdc3211b25c675952fe227c9b5023cb62773f8da4c8588e087f1fdb751593799caa7d8f5167143052d5f81010000000000000000b4c5dab8010000023200000000000000000000000000004221332d34e1694168c2a0c0b3fd0f273809612cb13d000d5c2e00e85f50f796',
+        ));
+    it('accepts a signature only for the same agent, owner, nonce and deadline, by the same key', () => {
+        const sig = signWalletBinding(binding, keyHex);
+        assert.equal(walletBindingSigned(binding, sig, publicKey), true);
+        assert.equal(walletBindingSigned({ ...binding, tokenId: 1677 }, sig, publicKey), false);
+        assert.equal(walletBindingSigned({ ...binding, owner: ORGANISER }, sig, publicKey), false);
+        assert.equal(walletBindingSigned({ ...binding, nonce: 2 }, sig, publicKey), false);
+        assert.equal(walletBindingSigned({ ...binding, deadlineMs: binding.deadlineMs + 1 }, sig, publicKey), false);
+        assert.equal(walletBindingSigned(binding, sig, 'ab'.repeat(32)), false);
+        assert.equal(walletBindingSigned(binding, 'not hex', publicKey), false);
+    });
+    it('reads an exported testnet account', () => assert.deepEqual(parseAccountExport(exported(keys(keyHex))), { address: AGENT, keyHex }));
+    it('refuses a mainnet account, a key that does not match, and files that are not accounts', () => {
+        assert.throws(() => parseAccountExport(exported(keys(keyHex), 'mainnet')), /testnet only/);
+        assert.throws(() => parseAccountExport(exported(keys('08'.repeat(32)))), /does not match/);
+        assert.throws(() => parseAccountExport('hello'), /not JSON/);
+        assert.throws(() => parseAccountExport('{}'), /single signing key/);
+    });
+    it('keeps markup and control characters out of public agent names', () => {
+        for (const ok of ['My ticket agent', "Søren's agent", 'Agent 2']) assert.equal(validAgentName(ok), true, ok);
+        for (const bad of ['', 'x', '<b>agent</b>', 'a\nb', ' padded', 'x'.repeat(41)]) assert.equal(validAgentName(bad), false, JSON.stringify(bad));
+    });
+});
