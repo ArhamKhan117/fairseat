@@ -1,59 +1,21 @@
 // End-to-end core flow on testnet, driven through the real fan-agent MCP servers (as Claude would call them).
 // Needs the four services running (facilitator 7100, attestor 7101, box office 7102, draw 7103), the drops contract
 // deployed, and Fan Passes for the three demo fan agents (scripts/checks/enrolment-headless.ts).
-// With FAIRSEAT_E2E_PACKAGE (the address of the installable package) and FAIRSEAT_E2E_HOMES (the three agents' folders,
-// comma separated: Freja, Freja's second, Mads) the agents run from the package, exactly as a fan runs them.
+// How the agents run is set in scripts/e2e/agents.ts.
 // Usage: tsx scripts/e2e/core-flow.ts
 import { spawn, execFileSync } from 'node:child_process';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { sleep } from '@fairseat/core/chain';
 import { entriesHash, rankAndAllocate, seedOf } from '@fairseat/core/draw';
 import { DropsClient } from '@fairseat/core/drops';
-import { deployments } from '@fairseat/core/web3id';
+import { agent, BOX, box, FANS, finish, FREJA, FREJA2, MADS, record, staffedDoor } from './agents.js';
 
-const BOX = process.env.FAIRSEAT_BOX_OFFICE_URL ?? 'http://localhost:7102';
 const IMPOSTOR_PORT = 7199;
-const PACKAGE = process.env.FAIRSEAT_E2E_PACKAGE;
-const HOMES = (process.env.FAIRSEAT_E2E_HOMES ?? '').split(',').filter(Boolean);
-const dep = deployments().agents;
-const [FREJA, FREJA2, MADS] = (process.env.FAIRSEAT_E2E_TOKENS?.split(',').map(Number) ?? [dep.freja.token, dep.frejaSecond.token, dep.mads.token]) as [number, number, number];
-const FANS = [
-    { role: 'fan_a_agent', token: FREJA, home: HOMES[0] },
-    { role: 'fan_a_agent2', token: FREJA2, home: HOMES[1] },
-    { role: 'fan_b_agent', token: MADS, home: HOMES[2] },
-];
-const results: { step: string; ok: boolean; detail: string }[] = [];
-const record = (step: string, ok: boolean, detail: string) => {
-    results.push({ step, ok, detail });
-    console.log(`${ok ? 'PASS' : 'FAIL'} ${step}: ${detail.split('\n')[0].slice(0, 220)}`);
-};
-
-async function agent({ role, token, home }: (typeof FANS)[number], boxOffice = BOX) {
-    const client = new Client({ name: 'fairseat-e2e', version: '0.1.0' });
-    await client.connect(
-        new StdioClientTransport({
-            command: 'npx',
-            args: PACKAGE ? ['-y', PACKAGE] : ['tsx', 'agents/fan-agent/src/server.ts'],
-            env: {
-                ...(process.env as Record<string, string>),
-                FAIRSEAT_BOX_OFFICE_URL: boxOffice,
-                ...(PACKAGE ? { FAIRSEAT_HOME: home! } : { FAIRSEAT_AGENT_ROLE: role, FAIRSEAT_AGENT_TOKEN: String(token) }),
-            },
-            stderr: 'ignore',
-        }),
-    );
-    return async (name: string, args: Record<string, unknown> = {}) => {
-        const r: any = await client.callTool({ name, arguments: args });
-        return { text: String(r.content?.[0]?.text ?? ''), error: !!r.isError };
-    };
-}
 
 const get = async (path: string) => (await fetch(BOX + path)).json() as Promise<any>;
 const status = (d: any) => Object.keys(d?.status ?? {})[0] ?? String(d?.status);
 
-// 1. The organiser creates a drop: 3 seats, up to 2 per identity document, 1 EUDemo each, entry opens in 1 minute for 3 minutes.
-const out = execFileSync('npx', ['tsx', 'scripts/organiser.ts', 'create-drop', '1', '3', '3', '2', '1', '10']).toString();
+// 1. The organiser creates a drop: 3 seats, up to 2 per identity document, 1 EUDemo each, entry opens in about half a minute for a bit over a minute.
+const out = execFileSync('npx', ['tsx', 'scripts/organiser.ts', 'create-drop', '0.6', '1.2', '3', '2', '1', '10']).toString();
 const dropId = out.match(/drop (\d+) created/)![1];
 record('organiser creates drop', true, out.trim().split('\n').join(' | '));
 
@@ -64,7 +26,7 @@ const fanB = await agent(FANS[2]!);
 // 2. An impostor seller is refused before anything is sent to it.
 const imp = spawn('npx', ['tsx', 'scripts/e2e/impostor-box-office.ts', String(IMPOSTOR_PORT)], { stdio: 'ignore' });
 await sleep(4000);
-const fooled = await agent(FANS[0]!, `http://localhost:${IMPOSTOR_PORT}`);
+const fooled = await agent(FANS[0]!, { FAIRSEAT_BOX_OFFICE_URL: `http://localhost:${IMPOSTOR_PORT}` });
 const ir = await fooled('find_drops');
 record('impostor seller refused', ir.error && ir.text.includes('IMPOSTOR_SELLER'), ir.text);
 imp.kill();
@@ -72,7 +34,7 @@ imp.kill();
 // because the real box office signs its own host.
 const relay = spawn('npx', ['tsx', 'scripts/e2e/impostor-box-office.ts', String(IMPOSTOR_PORT - 1), 'relay'], { stdio: 'ignore', env: { ...process.env, FAIRSEAT_BOX_OFFICE_URL: BOX } });
 await sleep(4000);
-const relayed = await agent(FANS[0]!, `http://localhost:${IMPOSTOR_PORT - 1}`);
+const relayed = await agent(FANS[0]!, { FAIRSEAT_BOX_OFFICE_URL: `http://localhost:${IMPOSTOR_PORT - 1}` });
 const rr = await relayed('find_drops');
 record('relaying impostor refused', rr.error && rr.text.includes('RELAYED_SELLER_PROOF'), rr.text);
 relay.kill();
@@ -128,15 +90,24 @@ for (const [name, call] of [['Freja', fanA], ['Mads', fanB]] as const) {
 }
 
 // 9. Door: the first proof admits, the same ticket again is refused.
-const ta = await fanA('show_tickets');
-const ticketNo = ta.text.split('\n').find((l) => l.includes(`(drop ${dropId},`) && l.includes('Active'))?.split(' ')[0];
+let ticketNo: string | undefined;
+let holder = fanA;
+for (const call of [fanA, fanB]) {
+    if (ticketNo) break;
+    ticketNo = (await call('show_tickets')).text.split('\n').find((l) => l.includes(`(drop ${dropId},`) && l.includes('Active'))?.split(' ')[0];
+    holder = call;
+}
+if (!ticketNo) record('a fan holds a ticket for the door', false);
 if (ticketNo) {
-    const ch1 = await (await fetch(`${BOX}/challenges`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ purpose: 'door', dropId }) })).json();
-    const door = await fanA('door_proof', { dropId, ticketNo, challenge: ch1.challenge, submit: true });
+    const open = await box('/challenges', { purpose: 'door', dropId });
+    record('door refuses to open without a staff link', open.status === 401 && open.body.error === 'STAFF_ONLY', open.body.message);
+    const code = staffedDoor(terms.event.id, `Core flow ${dropId}`).codes.b!;
+    const ch1 = (await box('/challenges', { purpose: 'door', dropId }, code)).body;
+    const door = await holder('door_proof', { dropId, ticketNo, challenge: ch1.challenge, submit: true });
     record('door admits a valid ticket', !door.error, door.text);
-    const ch2 = await (await fetch(`${BOX}/challenges`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ purpose: 'door', dropId }) })).json();
-    const again = await fanA('door_proof', { dropId, ticketNo, challenge: ch2.challenge, submit: true });
-    record('same ticket refused at the door', again.error && again.text.includes('TICKET_NOT_VALID'), again.text);
+    const ch2 = (await box('/challenges', { purpose: 'door', dropId }, code)).body;
+    const again = await holder('door_proof', { dropId, ticketNo, challenge: ch2.challenge, submit: true });
+    record('same ticket refused at the door', again.error && /ALREADY_ADMITTED|TICKET_NOT_VALID/.test(again.text), again.text);
 }
 
 // 10. A return goes to the next fan in the draw order (whoever still holds an unused ticket returns one).
@@ -174,6 +145,4 @@ for (const [label, script] of [['draw recompute from chain data', 'scripts/recom
     }
 }
 
-const failed = results.filter((r) => !r.ok);
-console.log(`\n${results.length - failed.length}/${results.length} steps passed for drop ${dropId}`);
-process.exit(failed.length ? 1 : 0);
+finish(dropId);
