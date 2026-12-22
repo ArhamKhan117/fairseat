@@ -228,13 +228,16 @@ CREATE TABLE IF NOT EXISTS door_results (challenge TEXT PRIMARY KEY, result TEXT
             return row.holder as string;
         };
 
+        // Every open ticket asks for its state every few seconds, so a queue of fans must not become a queue at the node.
+        // An admission shows at once (it is in our own records); a return or a cancelled drop shows within a minute.
+        const ticketState = new Recent(async (holder) => key(((await drops.ticket(holder)) as any).state));
         // What a phone shows about its own ticket. The phone's public key is only in the pass it shows at the door.
         app.get('/phone/:device', async (req, res) => {
             const holder = phoneTicket(req.params.device);
             const t = db.prepare('SELECT drop_id, ticket_no FROM tickets WHERE holder_key = ?').get(holder) as any;
             const terms = termsOf(t.drop_id);
             const a = admissionOf(holder);
-            const state = a ? 'Admitted' : key(((await drops.ticket(holder)) as any).state);
+            const state = a ? 'Admitted' : await ticketState.glance(holder, 60_000);
             res.json({ registry, dropId: t.drop_id, ticketNo: `${t.drop_id}-${t.ticket_no}`, tier: terms.tier, event: terms.event, state, admittedAt: a ? new Date(a.at).toISOString() : null });
         });
 
