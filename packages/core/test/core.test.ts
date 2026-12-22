@@ -189,3 +189,69 @@ describe('agent setup', async () => {
         for (const bad of ['', 'x', '<b>agent</b>', 'a\nb', ' padded', 'x'.repeat(41)]) assert.equal(validAgentName(bad), false, JSON.stringify(bad));
     });
 });
+
+describe('entry evidence', async () => {
+    const { evidenceHash, newAuditKey, openEvidence, sealEvidence } = await import('../src/evidence.js');
+    const key = newAuditKey();
+    const text = JSON.stringify({ v: 2, dropId: '7', body: 'ø'.repeat(50) });
+    const sealed = sealEvidence(key.pk, text);
+
+    it('opens with the audit key to exactly the text that was sealed', () => assert.equal(openEvidence(key.sk, evidenceHash(text), sealed), text));
+    it('does not show the text to anyone else', () => {
+        assert.equal(JSON.stringify(sealed).includes('dropId'), false);
+        assert.throws(() => openEvidence(newAuditKey().sk, evidenceHash(text), sealed));
+    });
+    it("cannot be passed off as another entry's record, or changed", () => {
+        assert.throws(() => openEvidence(key.sk, evidenceHash('other'), sealed));
+        const data = Buffer.from(sealed.data, 'base64url');
+        data[0]! ^= 1;
+        assert.throws(() => openEvidence(key.sk, evidenceHash(text), { ...sealed, data: data.toString('base64url') }));
+    });
+    it('seals the same text differently every time', () => assert.notEqual(sealEvidence(key.pk, text).data, sealed.data));
+});
+
+describe('phone ticket pass', async () => {
+    const { checkPass, makePass, newDeviceKey, parsePass, parsePhoneLink, parseStaffLink, PASS_STEP_MS, phoneLink, phoneTicketMessage, signText, staffLink, verifyText } = await import('../src/doorpass.js');
+    const phone = newDeviceKey();
+    const now = 1_800_000_000_000;
+    const pass = makePass('l', '13274', phone, now);
+
+    it('reads back as the same phone at the same seller', () => {
+        const p = parsePass(pass)!;
+        assert.equal(p.device, phone.pk);
+        assert.equal(p.seller, 'l');
+        assert.equal(checkPass(p, '13274', now), 'ok');
+        assert.ok(pass.length < 160, `short enough for a quick scan (${pass.length})`);
+    });
+    it('stops working within a minute, and does not work ahead of time', () => {
+        const p = parsePass(pass)!;
+        assert.equal(checkPass(p, '13274', now + 30_000), 'ok');
+        assert.equal(checkPass(p, '13274', now + 60_000), 'expired');
+        assert.equal(checkPass(p, '13274', now - 3 * PASS_STEP_MS), 'expired');
+    });
+    it('refuses a pass for another contract, another step or another key', () => {
+        const p = parsePass(pass)!;
+        assert.equal(checkPass(p, '1', now), 'invalid');
+        assert.equal(checkPass({ ...p, step: p.step + 1 }, '13274', now), 'invalid');
+        assert.equal(checkPass({ ...p, device: newDeviceKey().pk }, '13274', now), 'invalid');
+    });
+    it('ignores codes that are not passes', () => {
+        for (const bad of ['', 'https://example.com', 'FAIRSEAT1:b:short', pass + 'A', pass.replace(':l:', ':x:')]) assert.equal(parsePass(bad), undefined, bad);
+    });
+    it('round-trips the links for phones and staff, and refuses broken ones', () => {
+        assert.deepEqual(parsePhoneLink(new URL(phoneLink('https://web.test', 'b', phone)).hash), { seller: 'b', device: phone });
+        assert.equal(parsePhoneLink('#b.short'), undefined);
+        const access = { event: 'DK-SE', codes: { b: 'code-one', l: 'code-two' } };
+        assert.deepEqual(parseStaffLink(new URL(staffLink('https://web.test', access)).hash), access);
+        assert.equal(parseStaffLink('#nonsense'), undefined);
+    });
+    it('names a phone only for one ticket, seller and time', () => {
+        const holder = newDeviceKey();
+        const m = (host: string, ts: number) => phoneTicketMessage('13274', host, holder.pk, phone.pk, ts);
+        const sig = signText(holder.sk, m('box.test', now));
+        assert.equal(verifyText(holder.pk, m('box.test', now), sig), true);
+        assert.equal(verifyText(holder.pk, m('other.test', now), sig), false);
+        assert.equal(verifyText(holder.pk, m('box.test', now + 1), sig), false);
+        assert.equal(verifyText(phone.pk, m('box.test', now), sig), false);
+    });
+});

@@ -4,16 +4,18 @@
 import { ed25519 } from '@noble/curves/ed25519';
 import { AccountAddress, TransactionHash, verifyMessageSignature } from '@concordium/web-sdk';
 import crypto from 'node:crypto';
-import { agentOf, signChallenge } from '@fairseat/core/agentauth';
+import { AGENT_HEADER, agentOf, signChallenge } from '@fairseat/core/agentauth';
 import { explorer, grpc, isAlias, jsonReplacer } from '@fairseat/core/chain';
 import { ContractRejected } from '@fairseat/core/contract';
 import { dropKey, DropsClient, DropsError, returnMessage, sha256Hex, TICKET_SCHEMA_URL, TICKET_TYPE, ticketIssuerKey } from '@fairseat/core/drops';
+import { type EntryEvidence, evidenceHash, evidenceRequestMessage, sealEvidence } from '@fairseat/core/evidence';
 import { checkPresentation, doorStatements, FAN_PASS_ENTRY_STATEMENTS, newChallenge, PresentationRefused } from '@fairseat/core/presentations';
 import { createApp, errorHandler, openDb, persistAgentNonces, Refusal, requireAgent } from '@fairseat/core/service';
 import { mandateRevoked } from '@fairseat/core/mandate';
 import { signerFor } from '@fairseat/core/tx';
 import { deployments, FANPASS_TYPE, fanPassRegistry, signCommitments, walletCredential } from '@fairseat/core/web3id';
 import { PAYMENT_TOKEN, PaymentGate, paymentMatches, readPayment } from '@fairseat/core/x402';
+import { createDoor } from './door.js';
 
 const PORT = Number(process.env.BOX_OFFICE_PORT ?? 7102);
 // The same service runs as the box office or as the last-call seller, each with its own wallet.
@@ -24,6 +26,8 @@ const PUBLIC_URL = process.env.FAIRSEAT_BOX_OFFICE_URL ?? `http://localhost:${PO
 const FACILITATOR_URL = process.env.FAIRSEAT_FACILITATOR_URL ?? 'http://localhost:7100';
 const WEB_URL = process.env.FAIRSEAT_WEB_URL ?? 'http://localhost:5173';
 const PAY_TO = process.env.FAIRSEAT_ORGANISER_ADDRESS ?? signerFor('organiser').address.address;
+// Entry evidence is sealed to this public key; its secret half stays on the organiser's machine (scripts/audit.ts).
+const AUDIT_KEY = process.env.FAIRSEAT_AUDIT_KEY ?? deployments().auditKey;
 const CHALLENGE_TTL_MS = 5 * 60_000;
 const MIN_PAY_WINDOW_MS = 30_000; // refuse to take a payment that might finalize after the reservation expires
 const MAX_ENTRIES_PER_DROP = 100_000; // contracts/drops MAX_ENTRIES_PER_DROP
@@ -45,7 +49,8 @@ CREATE TABLE IF NOT EXISTS entries (drop_id TEXT NOT NULL, drop_key TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS reservations (id TEXT PRIMARY KEY, drop_id TEXT NOT NULL, drop_key TEXT NOT NULL, agent_token INTEGER NOT NULL,
     payer TEXT NOT NULL, quantity INTEGER NOT NULL, amount TEXT NOT NULL, expires TEXT NOT NULL, state TEXT NOT NULL,
     reserve_tx TEXT NOT NULL, payment_tx TEXT, confirm_tx TEXT);
-CREATE TABLE IF NOT EXISTS door_results (challenge TEXT PRIMARY KEY, result TEXT NOT NULL, at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS evidence (proof_hash TEXT PRIMARY KEY, drop_id TEXT NOT NULL, drop_key TEXT NOT NULL, sealed TEXT NOT NULL, at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS evidence_drop ON evidence (drop_id);
 CREATE TABLE IF NOT EXISTS tickets (holder_key TEXT PRIMARY KEY, drop_id TEXT NOT NULL, ticket_no TEXT NOT NULL, reservation_id TEXT NOT NULL,
     attributes TEXT NOT NULL, issued_at TEXT NOT NULL);
 `);
@@ -126,7 +131,8 @@ async function checkMandate(agent: { tokenId: number; owner: string; wallet: str
     return m as { events: string[]; maxTickets: number; maxSpend: { token: string; amount: string } };
 }
 
-const app = createApp([WEB_URL, ...(process.env.FAIRSEAT_CORS ?? '').split(',').filter(Boolean)]);
+const door = createDoor({ db, drops, operator: OPERATOR, publicUrl: PUBLIC_URL, organiser: PAY_TO, termsOf, takeChallenge });
+const app = createApp([WEB_URL, ...(process.env.FAIRSEAT_CORS ?? '').split(',').filter(Boolean)], { trusted: door.isStaff });
 
 const MIN_OPERATOR_CCD = Number(process.env.FAIRSEAT_MIN_OPERATOR_CCD ?? 200);
 app.get('/health', async (_q, r) => {
@@ -294,8 +300,11 @@ app.post('/challenges', (req, res) => {
     const purpose = String(req.body?.purpose ?? '');
     if (!['entry', 'door'].includes(purpose)) throw new Refusal('BAD_PURPOSE', 'purpose must be entry or door');
     const dropId = req.body?.dropId === undefined ? null : String(req.body.dropId);
+    // Only a staffed door asks fans for ticket proofs, and only for its own event.
+    const staff = purpose === 'door' ? door.requireStaff(req) : undefined;
+    if (staff && (!dropId || termsOf(dropId).event.id !== staff.event_id)) throw new Refusal('WRONG_EVENT', 'this staff link is for another event', 403);
     const challenge = newChallenge();
-    db.prepare('INSERT INTO challenges (challenge, purpose, drop_id, created_at) VALUES (?, ?, ?, ?)').run(challenge, purpose, dropId, Date.now());
+    db.prepare('INSERT INTO challenges (challenge, purpose, drop_id, created_at, staff_id) VALUES (?, ?, ?, ?, ?)').run(challenge, purpose, dropId, Date.now(), staff?.id ?? null);
     const statements =
         purpose === 'entry' ? FAN_PASS_ENTRY_STATEMENTS : dropId ? doorStatements(termsOf(dropId).event.id) : null;
     res.json({ challenge, statements, registry: purpose === 'entry' ? String(fanPassRegistry().cfg.index) : drops.address.index.toString() });
@@ -338,7 +347,20 @@ app.post('/drops/:id/entries', async (req, res) => {
     // The contract holds at most MAX_ENTRIES_PER_DROP entries per drop; refuse without spending a transaction.
     const chainDrop: any = await drops.drop(dropId);
     if (Number(chainDrop.entry_count) >= MAX_ENTRIES_PER_DROP) throw new Refusal('DROP_FULL', `this drop already has the maximum of ${MAX_ENTRIES_PER_DROP} entries`, 409);
-    const proofHash = sha256Hex(`${challenge}|${sha256Hex(String(fanPass))}|${consentTx}`);
+    // The entry's proof hash commits to the whole signed request. The record is stored before the transaction is sent, sealed to
+    // the organiser's audit key, so every entry on chain can be opened to an auditor and this server cannot read it back.
+    const evidence: EntryEvidence = {
+        v: 2,
+        seller: SELF_TOKEN,
+        dropId,
+        dropKey: key,
+        receivedAt: new Date(now).toISOString(),
+        agent: { tokenId: agent.tokenId, owner: agent.owner, wallet: agent.wallet },
+        request: { method: req.method, host: new URL(PUBLIC_URL).host, path: req.originalUrl, signature: String(req.header(AGENT_HEADER)), body: String((req as any).rawBody) },
+    };
+    const evidenceText = JSON.stringify(evidence);
+    const proofHash = evidenceHash(evidenceText);
+    db.prepare('INSERT OR REPLACE INTO evidence (proof_hash, drop_id, drop_key, sealed, at) VALUES (?, ?, ?, ?, ?)').run(proofHash, dropId, key, JSON.stringify(sealEvidence(AUDIT_KEY, evidenceText)), evidence.receivedAt);
     let tx;
     try {
         tx = await drops.enter(OPERATOR, { drop_id: dropId, drop_key: key, quantity, proof_hash: proofHash });
@@ -360,6 +382,29 @@ app.post('/drops/:id/entries', async (req, res) => {
         String(mandateHash),
     );
     res.status(201).json({ entered: true, dropId, dropKey: key, quantity, tx: tx.url });
+});
+
+// The asking agent's own entry in a drop, so an agent that lost the answer to its entry can still buy.
+app.get('/drops/:id/my-entry', async (req, res) => {
+    const agent = await requireAgent(req, PUBLIC_URL);
+    const row = db.prepare('SELECT drop_key, quantity, enter_tx FROM entries WHERE drop_id = ? AND agent_token = ?').get(req.params.id, agent.tokenId) as any;
+    if (!row) throw new Refusal('NO_ENTRY', 'this agent has no entry in this drop', 404);
+    res.json({ dropId: req.params.id, dropKey: row.drop_key, quantity: row.quantity, tx: explorer.tx(row.enter_tx) });
+});
+
+// The organiser fetches a drop's sealed evidence to open it on their own machine: a fresh message signed by the organiser account.
+app.post('/drops/:id/evidence', async (req, res) => {
+    const dropId = req.params.id;
+    const ts = Number(req.body?.ts);
+    if (!Number.isInteger(ts) || Math.abs(Date.now() - ts) > 5 * 60_000) throw new Refusal('EXPIRED_SIGNATURE', 'sign the request again', 401);
+    const info = await grpc().getAccountInfo(AccountAddress.fromBase58(PAY_TO));
+    if (!(await verifyMessageSignature(evidenceRequestMessage(new URL(PUBLIC_URL).host, dropId, ts), req.body?.signature, info).catch(() => false))) {
+        throw new Refusal('NOT_THE_ORGANISER', 'the signature is not from the organiser account', 401);
+    }
+    const from = Math.max(0, Math.trunc(Number(req.body?.from ?? 0)) || 0);
+    const rows = db.prepare('SELECT proof_hash, drop_key, sealed FROM evidence WHERE drop_id = ? ORDER BY proof_hash LIMIT 200 OFFSET ?').all(dropId, from) as any[];
+    const total = Number((db.prepare('SELECT COUNT(*) AS n FROM evidence WHERE drop_id = ?').get(dropId) as any).n);
+    res.json({ dropId, seller: SELF_TOKEN, total, records: rows.map((r) => ({ proofHash: r.proof_hash, dropKey: r.drop_key, sealed: JSON.parse(r.sealed) })) });
 });
 
 app.get('/drops/:id/entries/:key', async (req, res) => {
@@ -651,7 +696,11 @@ app.post('/tickets/:holder/return', async (req, res) => {
     if (validMs < Date.now()) throw new Refusal('EXPIRED_SIGNATURE', 'the signed return has expired; sign it again', 401);
     const message = returnMessage(drops.address.index, holder, BigInt(entry.revocation_nonce), BigInt(validMs));
     if (!ed25519.verify(Buffer.from(signature, 'hex'), message, Buffer.from(holder, 'hex'))) throw new Refusal('BAD_SIGNATURE', 'the signature is not from this ticket\'s holder key', 401);
-    const tx = await drops.returnTicket(OPERATOR, { holder_id: holder, valid_until: new Date(validMs).toISOString(), signature });
+    // A ticket goes back or gets in, never both: the door checks `returning`, and a used ticket cannot be returned.
+    if (door.isAdmitted(holder)) throw new Refusal('ALREADY_ADMITTED', 'this ticket was already used', 409);
+    if (door.returning.has(holder)) throw new Refusal('RETURN_IN_PROGRESS', 'this ticket is already being returned', 409);
+    door.returning.add(holder);
+    const tx = await drops.returnTicket(OPERATOR, { holder_id: holder, valid_until: new Date(validMs).toISOString(), signature }).finally(() => door.returning.delete(holder));
     db.prepare('UPDATE reservations SET returned = returned + 1 WHERE id = (SELECT reservation_id FROM tickets WHERE holder_key = ?)').run(holder);
     res.json({ returned: true, tx: tx.url, ticket: await drops.ticket(holder) });
 });
@@ -719,41 +768,7 @@ app.get('/refunds-due', async (_req, res) => {
     res.json(due);
 });
 
-// Door: a fresh challenge, a ticket proof that reveals the event, tier and number (never the fan), then admission.
-const saveDoorResult = (challenge: string, result: unknown) =>
-    db.prepare('INSERT OR REPLACE INTO door_results (challenge, result, at) VALUES (?, ?, ?)').run(challenge, JSON.stringify(result), new Date().toISOString());
-
-app.post('/door/verify', async (req, res) => {
-    const { challenge, presentation, dropId } = req.body ?? {};
-    const terms = termsOf(String(dropId));
-    takeChallenge(String(challenge), 'door', String(dropId));
-    try {
-        let checked;
-        try {
-            checked = await checkPresentation(String(presentation), String(challenge), drops.address.index, TICKET_TYPE, doorStatements(terms.event.id));
-        } catch (e) {
-            if (e instanceof PresentationRefused) {
-                const code = e.code === 'CREDENTIAL_NOT_ACTIVE' ? 'TICKET_NOT_VALID' : `TICKET_${e.code}`;
-                throw new Refusal(code, code === 'TICKET_NOT_VALID' ? 'this ticket was already used, returned or cancelled' : e.message, 403);
-            }
-            throw e;
-        }
-        const tx = await drops.admit(OPERATOR, checked.holderKey);
-        const result = { admitted: true, event: terms.event.name, tier: checked.revealed.tier, ticketNo: checked.revealed.ticketNo, tx: tx.url };
-        saveDoorResult(String(challenge), result);
-        res.json(result);
-    } catch (e: any) {
-        saveDoorResult(String(challenge), { admitted: false, error: e?.code ?? 'INTERNAL', message: e?.message ?? String(e) });
-        throw e;
-    }
-});
-
-// The door screen polls this, so it learns the result even when the fan's agent submits its proof directly.
-app.get('/door/results/:challenge', (req, res) => {
-    const row = db.prepare('SELECT result FROM door_results WHERE challenge = ?').get(req.params.challenge) as { result: string } | undefined;
-    if (!row) return res.status(202).json({ pending: true });
-    res.json(JSON.parse(row.result));
-});
+door.mount(app);
 
 app.use(errorHandler(SELLER_NAME));
 app.listen(PORT, () => console.log(`box office (agent ${SELF_TOKEN}) on ${PUBLIC_URL}; contract <${drops.address.index},0>; payTo ${PAY_TO}`));

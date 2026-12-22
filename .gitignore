@@ -24,3 +24,4 @@ __pycache__/
 
 # Notes for coding agents working on this repository (kept private)
 CLAUDE.md
+audit-drop-*.json

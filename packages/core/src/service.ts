@@ -44,9 +44,10 @@ export function persistAgentNonces(db: DatabaseSync) {
  * A per-client request budget (fixed one-minute windows, keyed by the client address Caddy forwards). Writes that cost the
  * operator a transaction are guarded again by their own route checks; this only stops floods.
  */
-export function rateLimit(perMinute: number, writesPerMinute = Math.ceil(perMinute / 4)) {
+export function rateLimit(perMinute: number, writesPerMinute = Math.ceil(perMinute / 4), trusted?: (req: Request) => boolean) {
     const windows = new Map<string, { start: number; all: number; writes: number }>();
     return (req: Request, res: Response, next: NextFunction) => {
+        if (trusted?.(req)) return next();
         const ip = req.ip ?? '?'; // with 'trust proxy' set to private ranges, this is the client address Caddy saw
         const now = Date.now();
         let w = windows.get(ip);
@@ -66,11 +67,11 @@ export function rateLimit(perMinute: number, writesPerMinute = Math.ceil(perMinu
     };
 }
 
-export function createApp(allowedOrigins: string[] = [], opts: { perMinute?: number; writesPerMinute?: number } = {}) {
+export function createApp(allowedOrigins: string[] = [], opts: { perMinute?: number; writesPerMinute?: number; trusted?: (req: Request) => boolean } = {}) {
     const app = express();
     app.disable('x-powered-by');
     app.set('trust proxy', 'loopback, uniquelocal');
-    app.use(rateLimit(opts.perMinute ?? Number(process.env.FAIRSEAT_RATE_PER_MINUTE ?? 600), opts.writesPerMinute ?? Number(process.env.FAIRSEAT_WRITES_PER_MINUTE ?? 120)));
+    app.use(rateLimit(opts.perMinute ?? Number(process.env.FAIRSEAT_RATE_PER_MINUTE ?? 600), opts.writesPerMinute ?? Number(process.env.FAIRSEAT_WRITES_PER_MINUTE ?? 120), opts.trusted));
     app.use(
         express.json({
             limit: '2mb',
@@ -84,7 +85,7 @@ export function createApp(allowedOrigins: string[] = [], opts: { perMinute?: num
         if (origin && (allowedOrigins.includes('*') || allowedOrigins.includes(origin))) {
             res.setHeader('Access-Control-Allow-Origin', origin);
             res.setHeader('Vary', 'Origin');
-            res.setHeader('Access-Control-Allow-Headers', `content-type, ${AGENT_HEADER}, payment-signature, x-payment`);
+            res.setHeader('Access-Control-Allow-Headers', `content-type, authorization, ${AGENT_HEADER}, payment-signature, x-payment`);
             res.setHeader('Access-Control-Expose-Headers', 'payment-required, payment-response');
             res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
         }

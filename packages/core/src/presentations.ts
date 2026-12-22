@@ -2,9 +2,10 @@
 // Concordium's hosted verifier checks the cryptography and that the credential is active on chain;
 // we check the challenge is ours and fresh, the issuer registry and type, and read the revealed values.
 import crypto from 'node:crypto';
-import { createWeb3CommitmentInput, createWeb3IdDID, StatementTypes } from '@concordium/web-sdk';
-import { getVerifiablePresentation } from '@concordium/web-sdk/wasm';
+import { createWeb3CommitmentInput, createWeb3IdDID, StatementTypes, VerifiablePresentation } from '@concordium/web-sdk';
+import { getVerifiablePresentation, verifyPresentation } from '@concordium/web-sdk/wasm';
 import { grpc, NETWORK } from './chain.js';
+import { ContractClient } from './contract.js';
 import { verifyWithHostedV0 } from './proofs.js';
 import { VC_BASE_TYPE } from './web3id.js';
 
@@ -27,8 +28,8 @@ export class PresentationRefused extends Error {
     }
 }
 
-/** Verifies `presentation` (the JSON string) for `challenge` against registry `registryIndex` and credential type `credType`. */
-export async function checkPresentation(presentation: string, challenge: string, registryIndex: bigint, credType: string, required: Statement[]): Promise<CheckedPresentation> {
+/** Reads a presentation and checks everything except its cryptography: the challenge, issuer, type and the exact statements. */
+export function readPresentation(presentation: string, challenge: string, registryIndex: bigint, credType: string, required: Statement[]): Omit<CheckedPresentation, 'verifier'> {
     let vp: any;
     try {
         vp = JSON.parse(presentation);
@@ -52,12 +53,32 @@ export async function checkPresentation(presentation: string, challenge: string,
     stmts.forEach((s, i) => {
         if (s.type === 'RevealAttribute') revealed[s.attributeTag] = String(proofs[i]?.attribute ?? '');
     });
+    return { holderKey, revealed };
+}
+
+/** Verifies `presentation` (the JSON string) for `challenge` against registry `registryIndex` and credential type `credType`. */
+export async function checkPresentation(presentation: string, challenge: string, registryIndex: bigint, credType: string, required: Statement[]): Promise<CheckedPresentation> {
+    const read = readPresentation(presentation, challenge, registryIndex, credType, required);
     const verifier = await verifyWithHostedV0(presentation);
     if (verifier.status !== 200) {
         const inactive = /not active/i.test(verifier.body);
         throw new PresentationRefused(inactive ? 'CREDENTIAL_NOT_ACTIVE' : 'PROOF_INVALID', `verifier: ${verifier.body.slice(0, 200)}`);
     }
-    return { holderKey, revealed, verifier };
+    return { ...read, verifier };
+}
+
+/**
+ * Verifies a presentation's cryptography on this machine against the issuer key of its registry contract. Unlike the hosted
+ * verifier it does not ask whether the credential is still active, so a proof made in time can be checked long afterwards.
+ */
+export async function proofHolds(presentation: string, registryIndex: bigint): Promise<boolean> {
+    const issuerPk = String(await new ContractClient('credential_registry', registryIndex).view('issuer'));
+    try {
+        verifyPresentation(VerifiablePresentation.fromString(presentation), await grpc().getCryptographicParameters(), [{ type: 'web3', issuerPk }]);
+        return true;
+    } catch {
+        return false;
+    }
 }
 
 const normalise = (s: any) => ({ type: s.type, attributeTag: s.attributeTag, ...(s.set ? { set: [...s.set].map(String).sort() } : {}) });

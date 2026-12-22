@@ -15,6 +15,7 @@
     "moduleRef": "ea79b74f461fc2539e6fc90691be22b22f1108546a610b1ba086d917ebbc8cf3",
     "initTx": "cd8d72356a140a9373e0c04f6dc33431be3c4029ed9bda39e8f80544d7fb8c9d"
   },
+  "auditKey": "fa67a25836c1c66a2fbb8a51420a60ef0fa4ef5d620369a7f36ab62e0dd39148",
   "agents": {
     "boxOffice": {
       "token": 2346,
@@ -50,8 +51,8 @@
     "draw": "https://draw.34-88-206-175.sslip.io"
   },
   "fanAgent": {
-    "version": "1.1.0",
-    "package": "https://fairseat-app.vercel.app/fan-1.1.0.tgz"
+    "version": "1.2.0",
+    "package": "https://fairseat-app.vercel.app/fan-1.2.0.tgz"
   },
   "faucet": "https://allowlist.testnet.concordium.com",
   "paymentToken": "EUDemo",

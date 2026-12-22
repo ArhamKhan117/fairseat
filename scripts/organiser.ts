@@ -5,10 +5,13 @@
 //   tsx scripts/organiser.ts cancel-drop <dropId> <reason>
 //   tsx scripts/organiser.ts top-up <role> <ccd>   funds one of the organiser's agent wallets (box_office, last_call)
 //   tsx scripts/organiser.ts pay-refunds          pays every refund the contract says is owed, then records it on chain
+//   tsx scripts/organiser.ts staff <eventId> <gate name>   a scanner link for door staff, for every seller that lists the event
+//   tsx scripts/organiser.ts staff-list | staff-revoke <id>
 import { AccountAddress, CcdAmount, signMessage, Transaction, TransactionExpiry, TransactionHash } from '@concordium/web-sdk';
 import { CborMemo, Token, TokenAmount, TokenId } from '@concordium/web-sdk/plt';
 import { explorer, grpc } from '@fairseat/core/chain';
 import { DropsClient, sha256Hex, TICKET_METADATA_URL } from '@fairseat/core/drops';
+import { organiserSessionMessage, type SellerCode, staffLink } from '@fairseat/core/doorpass';
 import { deployments } from '@fairseat/core/web3id';
 import { refundsOwedFromChain } from '@fairseat/core/refunds';
 import { signerFor } from '@fairseat/core/tx';
@@ -135,6 +138,35 @@ async function payRefunds() {
     }
 }
 
+/** One signature by the organiser account opens a short session at both sellers. */
+async function organiserSessions() {
+    const org = signerFor('organiser');
+    const urls: [SellerCode, string][] = [['b', BOX_OFFICE], ['l', LAST_CALL]];
+    const message = organiserSessionMessage(urls.map(([, u]) => new URL(u).host), Date.now());
+    const signature = await signMessage(org.address, message, org.signer);
+    return Promise.all(
+        urls.map(async ([seller, url]) => {
+            const { code } = await post(`${url}/organiser/session`, { message, signature });
+            const call = async (path: string, body?: unknown) => {
+                const r = await fetch(url + path, { method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', authorization: `Bearer ${code}` }, body: body === undefined ? undefined : JSON.stringify(body) });
+                return { ok: r.ok, body: (await r.json()) as any };
+            };
+            return { seller, call };
+        }),
+    );
+}
+
+async function inviteStaff(event: string, label: string) {
+    const codes: Partial<Record<SellerCode, string>> = {};
+    for (const { seller, call } of await organiserSessions()) {
+        const r = await call('/staff', { eventId: event, label });
+        if (r.ok) codes[seller] = r.body.code;
+        else if (r.body.error !== 'UNKNOWN_EVENT') throw new Error(`${r.body.error}: ${r.body.message}`);
+    }
+    if (!Object.keys(codes).length) throw new Error(`no seller lists a drop for ${event}`);
+    console.log(staffLink(process.env.FAIRSEAT_WEB_URL ?? deployments().services.web, { event, codes }));
+}
+
 const [cmd, ...a] = process.argv.slice(2);
 const run = async () => {
     if (cmd === 'create-last-call') {
@@ -153,6 +185,17 @@ const run = async () => {
     // create-drop [opensInMin entryMin supply cap priceEur ttlMin buyWindowMin]
     if (cmd === 'create-drop') return createDrop(Number(a[0] ?? 1), Number(a[1] ?? 5), Number(a[2] ?? 3), Number(a[3] ?? 2), Number(a[4] ?? 25), Number(a[5] ?? 10), 'box_office', undefined, Number(a[6] ?? 60));
     if (cmd === 'pay-refunds') return payRefunds();
+    if (cmd === 'staff' && a[0] && a[1]) return inviteStaff(a[0], a.slice(1).join(' '));
+    if (cmd === 'staff-list') {
+        for (const { seller, call } of await organiserSessions()) {
+            for (const s of (await call('/staff')).body) console.log(`${seller === 'b' ? 'box office' : 'last call'}  ${s.id}  ${s.eventId}  "${s.label}"  admitted ${s.admitted}, until ${s.expires}`);
+        }
+        return;
+    }
+    if (cmd === 'staff-revoke' && a[0]) {
+        for (const { call } of await organiserSessions()) if ((await call(`/staff/${a[0]}/revoke`, {})).ok) return console.log(`withdrawn: ${a[0]}`);
+        throw new Error('no such staff link');
+    }
     if (cmd === 'top-up') {
         if (!['box_office', 'last_call'].includes(a[0])) throw new Error('top-up is for the organiser\'s own agents: box_office or last_call');
         const org = signerFor('organiser');
