@@ -5,7 +5,7 @@
 ## Start here
 - [Demo video](https://youtu.be/gzjCjedh86I): the whole flow on Concordium testnet, every transaction real.
 - [README](README.md): what Fairseat is, how it works, how to run it, limits and the path to production.
-- Set up your own agent: `npx -y https://fairseat-app.vercel.app/fan-1.1.0.tgz setup` (a person approves three steps in their Concordium wallet).
+- Set up your own agent: `npx -y https://fairseat-app.vercel.app/fan-1.2.0.tgz setup` (a person approves three steps in their Concordium wallet).
 - [AGENTS.md](AGENTS.md): how another agent takes part (MCP server, HTTP API, reason codes) or checks the claims.
 - [Fan agent skill](agents/fan-agent/SKILL.md): how a buyer agent should use the Fairseat MCP tools.
 
@@ -20,3 +20,4 @@
 ## Checks
 - `pnpm verify`: every test suite plus every claim checked against testnet, with no keys.
 - `scripts/recompute-draw.ts` and `scripts/reconcile.ts`: one drop's draw and payments from chain data only.
+- `scripts/audit.ts check <file>`: one drop's entries, from a file the organiser opened for an auditor.

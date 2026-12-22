@@ -41,6 +41,7 @@ Payment is x402 in a stablecoin, straight to the organiser, with the fee sponsor
 - [Live](#live)
 - [The problem](#the-problem)
 - [How it works](#how-it-works)
+- [At the door](#at-the-door)
 - [How two agents trust each other](#how-two-agents-trust-each-other)
 - [The draw](#the-draw)
 - [Try it](#try-it)
@@ -55,7 +56,7 @@ Payment is x402 in a stablecoin, straight to the organiser, with the fee sponsor
 
 | What | Where |
 |---|---|
-| Web app | [fairseat-app.vercel.app](https://fairseat-app.vercel.app): a landing page, and a dashboard with drops, public draw recompute, reconcile, your tickets, agents, door check, organiser console and status |
+| Web app | [fairseat-app.vercel.app](https://fairseat-app.vercel.app): a landing page, and a dashboard with drops, public draw recompute, reconcile, your tickets, agents, door staff, organiser console and status; plus the ticket page and the door scanner for phones |
 | Box office (seller agent 2346) | [box.34-88-206-175.sslip.io](https://box.34-88-206-175.sslip.io/health) |
 | Last-call seller (agent 2347) | [lastcall.34-88-206-175.sslip.io](https://lastcall.34-88-206-175.sslip.io/health) |
 | Attestor (enrolment and Fan Pass) | [attestor.34-88-206-175.sslip.io](https://attestor.34-88-206-175.sslip.io/health) |
@@ -86,6 +87,7 @@ Fairseat does that, for agents, with zero-knowledge proofs instead of passport p
 3. **The fan approves a mandate for their agent.**
    Events, maximum tickets, maximum spend and expiry; the mandate's hash is anchored by a transaction from the fan's own account, with the fee sponsored.
    The attestor then issues a Fan Pass (a CIS-4 credential) to a key the agent holds, so later drops need no new reveal.
+   With auto mode on, the agent then enters the events the fan named and buys what it wins by itself, within the mandate and the fan's own price limit.
    The fan can revoke it at any time with one more transaction from their own account; every seller then refuses it (`MANDATE_REVOKED`).
 4. **Agents check each other** before anything is entered or paid ([below](#how-two-agents-trust-each-other)).
 5. **A draw, not a queue**, that anyone can recompute from chain data ([below](#the-draw)).
@@ -93,11 +95,27 @@ Fairseat does that, for agents, with zero-knowledge proofs instead of passport p
    Reserve, pay, confirm: the fan's agent pays EUDemo from its own wallet straight to the organiser, Fairseat's facilitator sponsors the fee, and the box office reads the transfer back from the node before the contract records the payment hash and issues the tickets.
    The agent's payment client only pays the organiser recorded for the drop on chain, and only the reserved amount (a recipient allowlist and spend cap in code, written so Protocol-Level Locks could enforce them later).
 7. **Tickets are credentials.**
-   Each ticket is a CIS-4 credential in the drops contract with a fresh holder key; the door verifies a proof that reveals the event, tier and number, never the fan, and the ticket is revoked as admitted.
+   Each ticket is a CIS-4 credential in the drops contract with a fresh holder key.
+   The agent puts it on the fan's phone, staff scan it at the door, and the ticket is revoked as admitted ([below](#at-the-door)).
    A fan who cannot go returns the ticket at face value; the next fan in the draw order gets the seat, and the organiser's refund is recorded on chain.
 8. **Leftover seats go to a separate last-call agent.**
    Seats a drop leaves unsold become a follow-on drop run by the organiser's last-call seller agent (its own registered agent and wallet), with a short entry window and its own draw, open only to Fan Pass holders.
    Cancellations, late payments and returns all end in refunds the contract records once.
+
+## At the door
+
+1. **The ticket moves to the phone.**
+   The fan asks their agent for the ticket on their phone and scans one QR code.
+   The phone gets a key of its own, which the ticket's holder key signs for, so the ticket's own key stays with the agent; naming a new phone replaces the old one.
+2. **The phone shows a code that changes every 15 seconds.**
+   Each code is signed by the phone's key and works for about a minute, so a photo of the screen soon stops working.
+3. **Staff scan it with any phone camera.**
+   The organiser signs in with their account and makes a link per gate or person; each link opens the scanner for one event, ends with the event, and can be withdrawn.
+   The scanner shows green or red, with the ticket's number and tier and a live count, never a name.
+4. **One entry per ticket, at any number of gates.**
+   The seller decides each scan at once, so two gates scanning the same ticket let it in once; the admission is then recorded on chain.
+
+Fans whose ticket stays with their agent or wallet can still enter with a proof: the door page shows a challenge, and the answer reveals the event, tier and number.
 
 ## How two agents trust each other
 
@@ -202,6 +220,7 @@ Then run a flow through the fan agents' MCP servers:
 | Script | What it shows |
 |---|---|
 | `scripts/e2e/core-flow.ts` | The impostor seller refused, a bot without a badge refused, two fans entering, a second agent of the same fan refused as `ALLOWANCE_SHARED`, the draw revealed and recomputed, the purchases, the door admitting a ticket once, a return going to the next fan in the draw order, the organiser's refund, and the public checks, each with a CCDExplorer link |
+| `scripts/e2e/match-day.ts` | Two agents on auto mode entering, winning and buying by themselves, tickets moved to phones, two gates scanning (one ticket at both at once, an old picture, a replaced phone, staff of another event, a withdrawn link), a return, and the entry audit, with a changed and a missing record caught |
 | `scripts/e2e/edge-paths.ts` | A payment found when settle gives no hash, a late payment, a cancelled drop, refunds paid once; needs the box office started with the test-only switches `FAIRSEAT_TEST_IGNORE_SETTLE_HASH=1` and `FAIRSEAT_TEST_ALLOW_LATE_PAY=1` |
 | `scripts/e2e/last-call.ts` | Leftover seats handed to the last-call seller; needs the last-call seller on port 7104 |
 
@@ -214,14 +233,14 @@ npx tsx scripts/e2e/core-flow.ts
 Set up your own agent with one command; it needs Node 22 and Concordium Wallet for Web on testnet:
 
 ```bash
-npx -y https://fairseat-app.vercel.app/fan-1.1.0.tgz setup
+npx -y https://fairseat-app.vercel.app/fan-1.2.0.tgz setup
 ```
 
 You give the agent its own wallet account, then approve three Agent Registry transactions from your main account on a page of the web app.
 Then add it to Claude Code, or run the part after `--` from any assistant that supports MCP:
 
 ```bash
-claude mcp add fairseat-fan -- npx -y https://fairseat-app.vercel.app/fan-1.1.0.tgz
+claude mcp add fairseat-fan -- npx -y https://fairseat-app.vercel.app/fan-1.2.0.tgz
 ```
 
 `agents/fan-agent/SKILL.md` tells an agent how to use it.
@@ -329,13 +348,22 @@ In production the fan never runs a script: the AI assistant or app that hosts th
 Today the fan does it with the `setup` command: the agent signs with its own account, the fan's wallet registers it, links that account and publishes its card, and the agent asks the fan to confirm the owner account before it signs.
 The attestor hosts the agent's card and never sees a private key.
 
-**Making entries auditable.**
-Each entry carries a proof hash on chain.
-The next step is per-entry evidence kept by the seller and opened to an auditor: the fan agent's signature over the drop and its drop key, the consent transaction and the Fan Pass presentation, all of which an auditor can check against the registry and the chain without the fan's identity being published.
-Publishing them openly would let anyone link an agent's owner account to its drops, which the design avoids on purpose.
+**Auditable entries.**
+Each entry carries a proof hash on chain, and the seller keeps what it commits to: the fan agent's signed request with its drop key, the consent transaction and the Fan Pass proof.
+The seller encrypts it to the organiser's audit key before it sends the entry; the secret half of that key stays on the organiser's machine.
+For an audit, the organiser opens one drop's records for the auditor, who checks them against the registry and the chain with one command and no keys:
+
+```bash
+npx tsx scripts/audit.ts open 25 audit.json
+npx tsx scripts/audit.ts check audit.json
+```
+
+The check confirms each entry's hash, signature, Fan Pass, mandate and consent, and that no entry is missing and no fan entered twice.
+The file names agents and their owners' accounts, so it goes to the auditor only.
 
 **Doors.**
-A ticket is admitted by the seller that sold it (the contract lets only a drop's operator admit), so a venue running both a box office drop and a last-call drop for one event opens each drop's door check; the door page routes to the right seller by drop.
+A ticket is admitted by the seller that sold it (the contract lets only a drop's operator admit).
+A staff link carries access to every seller that lists the event, and the scanner sends each ticket to the right one, so one gate handles box office and last-call tickets together.
 
 **What changes for mainnet.**
 
@@ -351,7 +379,7 @@ A ticket is admitted by the seller that sold it (the contract lets only a drop's
 
 ## Repository
 
-<img src="assets/readme/repository.png" alt="What runs where, in three columns. Agents and clients: the fan agent, an MCP server with 10 tools that pays only within its mandate and signs with its own key, and the web app. Services: the seller agents (box office 2346 and last call 2347), the draw service, and the attestor and facilitator. On chain: the drops contract at 13274,0, also the CIS-4 ticket registry, with 81 tests and a verifiable build, Concordium's hosted Agent Registry and Verify and Access, and the Fan Pass registry." width="960">
+<img src="assets/readme/repository.png" alt="What runs where, in three columns. Agents and clients: the fan agent, an MCP server with 12 tools that pays only within its mandate and signs with its own key, and the web app. Services: the seller agents (box office 2346 and last call 2347), the draw service, and the attestor and facilitator. On chain: the drops contract at 13274,0, also the CIS-4 ticket registry, with 81 tests and a verifiable build, Concordium's hosted Agent Registry and Verify and Access, and the Fan Pass registry." width="960">
 
 <img src="assets/readme/tree.png" alt="The annotated file tree: contracts/drops with lib.rs, 81 integration tests, SPEC.md, NOTES.md and the verifiable source archives highlighted; then the shared TypeScript in packages/core, the four services with their ports, the fan agent, the web app, the cards site, the Web3 ID issuer CLI, the scripts including verify.ts and the e2e flows, deploy and the threat model." width="960">
 

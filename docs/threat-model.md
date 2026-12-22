@@ -11,8 +11,11 @@ Everything runs on Concordium testnet, where identities are typed in by the test
 - The attestor: the organiser's identity desk; it verifies proofs and issues Fan Passes.
 - The facilitator: verifies and settles x402 payments; its sponsor account pays the CCD fees.
 - The draw service: holds each drop's draw secret until entries close.
+- Door staff: a code for one event, from the organiser; the sellers keep only its hash.
+- The fan's phone: a key of its own that shows one ticket at the door; the ticket's holder key stays with the agent.
 - Keys per service: the facilitator holds the sponsor key; the attestor holds the attestor key, the sponsor key (to co-sign the fan's sponsored consent) and the Fan Pass issuer key; the box office and the last-call seller each hold their own operator key and the ticket issuer key; the draw service holds both operator keys; the attestor and both sellers share the organiser's fan-key secret.
 - The organiser's own account key stays on the organiser's machine: no service can create or cancel a drop, or send a refund.
+- The audit key's secret half also stays there: the sellers hold only its public half, so they can seal entry evidence and not open it.
 
 ## Attacks and answers
 
@@ -112,9 +115,20 @@ Everything runs on Concordium testnet, where identities are typed in by the test
 - A planned option for high-demand events (not built yet) is a fresh age proof at the door, which narrows key sales without identifying the fan.
 
 ### Double entry at the door
-- The door verifies a ticket proof for its own fresh challenge, then the box office revokes the credential with reason "admitted".
-- A second proof of the same ticket is refused (`TICKET_NOT_VALID`), and Concordium Wallet for Web itself no longer offers a revoked ticket.
+- The seller decides each admission by writing one row per ticket, so of two gates scanning a ticket at the same moment exactly one admits it (`ALREADY_ADMITTED` at the other); the credential is then revoked on chain with reason "admitted", retried until it lands, also after a restart.
+- A ticket whose return is on its way is refused, and an admitted ticket cannot be returned.
+- The proof path (a challenge on the door page) goes through the same decision, and Concordium Wallet for Web itself no longer offers a revoked ticket.
 - The door learns which valid ticket was shown (event, tier, number), never the fan's name, account or fan id.
+
+### A copied or stolen phone ticket
+- The phone's code is signed for a 15-second step and accepted for about a minute, so a photo of the screen soon stops working (`PASS_EXPIRED`).
+- The link that puts a ticket on a phone carries the phone's key after the `#`, which browsers do not send to servers; the agent shows it as a QR code on the fan's screen only, never to the assistant, and deletes the page after ten minutes.
+- The phone's key only opens the door: it cannot return the ticket, and asking the agent for a new code replaces the phone at once (`PHONE_REPLACED`).
+
+### Someone posing as door staff
+- Scans, event counts and door challenges need a staff code, which only the organiser can make, after signing in with the organiser account.
+- A code works for one event (`WRONG_EVENT`), ends with the event, is stored as a hash, and can be withdrawn at once.
+- Staff see the event, tier and ticket number, never the fan.
 
 ### The attestor seeing document numbers
 - The attestor sees the document issuer and number once, during verification, and keeps only the keyed hash.
@@ -130,7 +144,9 @@ Everything runs on Concordium testnet, where identities are typed in by the test
 - The contract accepts any 32 bytes as the block hash (contracts cannot read block hashes), so a wrong block is caught by the public recompute, not by the contract.
 - If the secret is not revealed within an hour of the close, anyone can void the drop on chain, and every refund it owes is recorded; the draw itself is then refused.
 - The organiser can still cancel after seeing the result; the cancellation records the phase it happened in, so a re-rolled drop is visible on chain.
-- The operator records the entries, each with a proof hash on chain; per-entry evidence opened to an auditor (the agent's signature, the consent transaction and the Fan Pass presentation) is the next step, described in the README's path to production.
+- The operator records the entries, each with a proof hash on chain that commits to the evidence for it: the agent's signed request, the consent transaction and the Fan Pass presentation.
+- An auditor checks that evidence with `scripts/audit.ts check`, which reports an entry with a changed or missing record, an agent whose signature does not fit, and a fan id used twice.
+- The evidence is stored encrypted to the organiser's audit key, because it links agents and their owners' accounts to a drop; the sellers cannot open what they stored.
 
 ### Winners who never pay
 - Each allocation has a deadline (`buy_window` after it is given); after it, anyone can lapse the unbought seats, which go to the next fans in draw order, each with a fresh deadline, or become unsold seats for the last-call seller.
@@ -144,4 +160,5 @@ Everything runs on Concordium testnet, where identities are typed in by the test
 ### Agents spending more than they should
 - Each agent has its own wallet with a small balance, an x402 spend cap per payment, and accepts only the configured token.
 - The agent pays only the organiser recorded for the drop on chain and only the reserved amount: its x402 client drops every other payment option before signing (a recipient allowlist), so a seller cannot redirect or inflate a payment.
+- Auto mode runs the same functions as the assistant's tools, one action at a time across processes, only for the events, quantity and price the fan set.
 - The agent, each seller and the x402 client all enforce these limits; Protocol-Level Locks can add an on-chain check once Concordium ships them.

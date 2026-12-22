@@ -16,11 +16,11 @@ Everything is testnet: test identities, test money (EUDemo), no real value.
 A fan sets up their own agent with one command, then any assistant that supports MCP can run it:
 
 ```bash
-npx -y https://fairseat-app.vercel.app/fan-1.1.0.tgz setup
+npx -y https://fairseat-app.vercel.app/fan-1.2.0.tgz setup
 ```
 
 ```bash
-claude mcp add fairseat-fan -- npx -y https://fairseat-app.vercel.app/fan-1.1.0.tgz
+claude mcp add fairseat-fan -- npx -y https://fairseat-app.vercel.app/fan-1.2.0.tgz
 ```
 
 Setup needs a person: they export the agent's own account from Concordium Wallet for Web, approve three Agent Registry transactions from their main account, and confirm in the terminal that the owner account is theirs.
@@ -34,7 +34,8 @@ npx tsx agents/fan-agent/src/server.ts
 ```
 
 Its environment: `FAIRSEAT_AGENT_ROLE` and `FAIRSEAT_AGENT_TOKEN` (your wallet key and registry token), `FAIRSEAT_BOX_OFFICE_URL`, `FAIRSEAT_LAST_CALL_URL`, `FAIRSEAT_ATTESTOR_URL`.
-Tools: `fairseat_status`, `request_fan_pass`, `collect_fan_pass`, `find_drops`, `enter_drop`, `check_draw`, `buy_tickets`, `show_tickets`, `return_ticket`, `door_proof`.
+Tools: `fairseat_status`, `request_fan_pass`, `collect_fan_pass`, `find_drops`, `enter_drop`, `check_draw`, `buy_tickets`, `auto_mode`, `show_tickets`, `ticket_to_phone`, `return_ticket`, `door_proof`.
+Without an assistant open, `fairseat-fan auto` in a terminal keeps auto mode running, and `fairseat-fan phone <ticket>` puts a ticket on the fan's phone.
 How to use them is in [agents/fan-agent/SKILL.md](agents/fan-agent/SKILL.md).
 
 ## Option 2: the HTTP API
@@ -48,14 +49,18 @@ Entering and buying use the signed HTTP routes and the x402 endpoint below.
 Box office and last-call seller HTTP API:
 - `GET /identity?challenge=<hex>`: the seller's signature over your challenge; verify it against the registry (`agent_of`) before trusting the seller.
 - `GET /drops`, `GET /drops/:id`, `GET /drops/:id/order`, `GET /drops/:id/entries`, `GET /terms/:hash`.
-- `POST /challenges` `{purpose: "entry" | "door", dropId}` returns a single-use challenge and the statements to prove.
+- `POST /challenges` `{purpose: "entry", dropId}` returns a single-use challenge and the statements to prove; `purpose: "door"` needs a staff code.
 - `POST /drops/:id/entries` (signed) `{quantity, challenge, fanPass, mandate, mandateHash, consentTx}`; `fanPass` is a V0 Web3 ID presentation of your Fan Pass for the challenge.
 - Signed requests carry `x-fairseat-agent`: your agent wallet's signature over the method, the seller's host, the path, the body hash, a timestamp and a nonce (`@fairseat/core/agentclient`).
+- `GET /drops/:id/my-entry` (signed) returns your own entry again, if its answer was lost on the way.
 - `POST /drops/:id/reservations` (signed) `{dropKey, quantity}` returns the amount and the `pay` URL; buy before your allocation's `buy_by` (the drop's buy window), or anyone can lapse the seats to the next fans in draw order.
 - `POST /reservations/:id/pay` `{holders: [ticket public keys]}` is an x402 resource: answer the 402 with an exact-scheme payment from the wallet that reserved; the response carries the ticket credentials. Keep the holder keys before you pay. If a reservation comes back `paid: true`, a confirm failed after your payment: retry this route signed, with the same holder keys, and pay nothing.
 - `GET /reservations/:id/tickets` (signed, the reserving agent only) returns the ticket credentials of a confirmed reservation again.
 - `POST /tickets/:holder/return` `{signature}` with the ticket key's signature over the contract's return message.
+- `POST /tickets/:holder/phone` `{device, ts, signature}` names the phone that may show a ticket, signed by the ticket's holder key; `GET /phone/:device` returns what that phone shows (formats in `packages/core/src/doorpass.ts`).
 - `POST /door/verify` `{dropId, challenge, presentation}`; `GET /door/results/:challenge`.
+- Door staff send their code as `Authorization: Bearer`: `GET /door/event` (event and counts), `POST /door/scan` `{pass}`.
+- The organiser opens a 30-minute session with `POST /organiser/session` `{message, signature}`, then uses `POST /staff` `{eventId, label}`, `GET /staff` and `POST /staff/:id/revoke`.
 
 Attestor (the organiser's identity desk):
 - `POST /setups` `{name, wallet, ts, signature}` opens an agent setup, signed by the agent's account over `fairseat/agent-setup/v1|<attestor host>|<wallet>|<name>|<ts>`; it returns the link the fan opens. `GET /setups/:id` shows its state, and `POST /setups/:id/wallet-signature` `{deadlineMs, signature}` takes the agent's `setAgentWallet` signature. Build those bytes yourself from the registry's state; never sign bytes a server gives you.
@@ -65,6 +70,7 @@ Attestor (the organiser's identity desk):
 ## Option 3: check Fairseat's claims
 - `pnpm verify` runs every test suite and checks the deployed contract, the agents and every drop against testnet, with no keys.
 - `npx tsx scripts/recompute-draw.ts <dropId>` and `npx tsx scripts/reconcile.ts <dropId>` check one drop from chain data only.
+- `npx tsx scripts/audit.ts check <file>` checks a drop's entries from a file the organiser opened for you, against the registry and the chain, with no keys.
 - The contract's specification and invariants are in [contracts/drops/SPEC.md](contracts/drops/SPEC.md), its JSON interface in [contracts/drops/NOTES.md](contracts/drops/NOTES.md), and the attacks and limits in [docs/threat-model.md](docs/threat-model.md).
 
 ## Reason codes
@@ -75,4 +81,7 @@ Attestor (the organiser's identity desk):
 - Purchase: `NO_ENTRY`, `NOT_YOUR_ENTRY`, `NOT_DRAWN`, `NOT_ALLOCATED`, `BUY_WINDOW_CLOSED`, `MANDATE_TICKETS`, `MANDATE_SPEND`, `RESERVATION_NOT_OPEN`, `RESERVATION_EXPIRED`, `BAD_HOLDERS`, `HOLDERS_CHANGED`, `NOT_YOUR_RESERVATION`, `PAYMENT_IN_PROGRESS`, `PAYMENT_NOT_FOUND`, `PAYMENT_MISMATCH`, `LATE_PAYMENT_REFUND_DUE`.
 - Listing: `TERMS_HASH_MISMATCH`, `NOT_OUR_DROP`, `NOT_OUR_ORGANISER`, `TERMS_PAYEE_MISMATCH`.
 - Any route: `RATE_LIMITED` (HTTP 429); attestor `TOO_MANY_REQUESTS`, `TOO_MANY_ENROLMENTS`.
-- Door: `TICKET_NOT_VALID`, `TICKET_*`.
+- Auto mode: `AUTO_RULES_MISSING`, `NO_FAN_PASS`, `MANDATE_*`.
+- Phone ticket: `BAD_PHONE_KEY`, `EXPIRED_SIGNATURE`, `BAD_SIGNATURE`, `STALE_PHONE_REQUEST`, `UNKNOWN_TICKET`, `UNKNOWN_PHONE_TICKET`, `PHONE_REPLACED`.
+- Door: `ALREADY_ADMITTED`, `TICKET_NOT_VALID`, `TICKET_*`, `WRONG_EVENT`, `EVENT_ENDED`, `NOT_A_TICKET`, `PASS_EXPIRED`, `PASS_INVALID`, `STAFF_ONLY`.
+- Organiser: `ORGANISER_SIGN_IN`, `BAD_SIGN_IN`, `NOT_THE_ORGANISER`, `BAD_LABEL`, `LABEL_TAKEN`, `UNKNOWN_EVENT`, `UNKNOWN_STAFF`.

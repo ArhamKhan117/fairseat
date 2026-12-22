@@ -660,7 +660,7 @@ def repository(p: Palette) -> Image.Image:
                 kicker="agents/fan-agent",
                 subtitle="An MCP server, driven by any MCP host such as Claude",
                 items=[
-                    Item("10 tools", "find_drops, enter_drop, check_draw, buy_tickets, return_ticket, door_proof and more"),
+                    Item("12 tools", "find_drops, enter_drop, buy_tickets, auto_mode, ticket_to_phone, return_ticket and more"),
                     Item("Pays only within its mandate", "Only the drop's organiser, only the reserved amount, counted across both sellers"),
                     Item("Signs with its own key", "Never reads the owner's recovery phrase"),
                 ],
