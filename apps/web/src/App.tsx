@@ -16,6 +16,9 @@ const SetupPage = lazy(() => import('./pages/Setup').then((m) => ({ default: m.S
 const FanPage = lazy(() => import('./pages/Fan').then((m) => ({ default: m.FanPage })));
 const OrganiserPage = lazy(() => import('./pages/Organiser').then((m) => ({ default: m.OrganiserPage })));
 const ReconcilePage = lazy(() => import('./pages/Reconcile').then((m) => ({ default: m.ReconcilePage })));
+// Full-screen phone pages, outside the dashboard: they load without the wallet libraries or the Concordium SDK.
+const TicketPage = lazy(() => import('./pages/Ticket').then((m) => ({ default: m.TicketPage })));
+const ScanPage = lazy(() => import('./pages/Scan').then((m) => ({ default: m.ScanPage })));
 const StatusPage = lazy(() => import('./pages/Status').then((m) => ({ default: m.StatusPage })));
 
 function Blank() {
@@ -43,6 +46,8 @@ export function App() {
         <BrowserRouter>
             <Routes>
                 <Route index element={<LandingPage />} />
+                <Route path="ticket" element={<Suspense fallback={<Blank />}><TicketPage /></Suspense>} />
+                <Route path="scan" element={<Suspense fallback={<Blank />}><ScanPage /></Suspense>} />
                 <Route
                     element={
                         <Suspense fallback={<Blank />}>

@@ -6,11 +6,12 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import { CopyButton, ErrorNotice, Loading, Notice } from '../components/ui';
-import { ApiError, boxOffice, findDrop, type Admission, type DoorChallenge, type DoorResult } from '../lib/api';
+import { ApiError, boxOffice, findDrop, lastCall, type Admission, type DoorChallenge, type DoorResult } from '../lib/api';
 import { config } from '../lib/config';
 import { explorer, txHashFromUrl } from '../lib/explorer';
 import { formatDateTime } from '../lib/format';
 import { explainReason } from '../lib/reasons';
+import { staffAccess } from '../lib/staff';
 import { useAsync } from '../lib/useAsync';
 import { useFeed } from '../app/AppShell';
 import { useTitle } from '../lib/useTitle';
@@ -38,6 +39,8 @@ export function DoorPage() {
     const known = useFeed().data?.drops.find((d) => String(d.id) === dropId)?.seller;
     const drop = useAsync(() => findDrop(dropId, known), [dropId]);
     const seller = drop.data?.seller ?? boxOffice;
+    const access = staffAccess();
+    const staffCode = access && drop.data && access.event === drop.data.terms.event.id ? access.codes[seller === lastCall ? 'l' : 'b'] : undefined;
     useTitle(`Door check${drop.data ? `: ${drop.data.terms.event.name}` : ''}`);
     const [issued, setIssued] = useState<Issued>();
     const [challengeError, setChallengeError] = useState<unknown>();
@@ -51,9 +54,10 @@ export function DoorPage() {
     const handled = useRef(new Set<string>());
 
     const newChallenge = useCallback(async () => {
+        if (!staffCode) return;
         setChallengeError(undefined);
         try {
-            const c = await seller.doorChallenge(dropId);
+            const c = await seller.doorChallenge(dropId, staffCode);
             setIssued({ ...c, at: Date.now() });
             setQr(await QRCode.toString(qrPayload(dropId, c.challenge), { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#0b0c0e', light: '#ffffff' } }));
         } catch (e) {
@@ -61,7 +65,7 @@ export function DoorPage() {
             setQr(undefined);
             setChallengeError(e);
         }
-    }, [dropId, seller]);
+    }, [dropId, seller, staffCode]);
 
     useEffect(() => {
         if (drop.data) void newChallenge();
@@ -169,6 +173,23 @@ export function DoorPage() {
     }
 
     const t = drop.data.terms;
+    if (!staffCode) {
+        return (
+            <div className="wrap narrow">
+                <div className="page-head">
+                    <span className="eyebrow">Door check - drop {dropId}</span>
+                    <h1>{t.event.name}</h1>
+                    <p className="muted">
+                        {t.event.venue}, {formatDateTime(t.event.starts)}
+                    </p>
+                </div>
+                <Notice tone="info" title="Open this with a staff link">
+                    The door is for staff the organiser invited. Open the staff link for this event in this browser, then come back here. Organisers make the links under{' '}
+                    <Link to="/door">Door check</Link>.
+                </Notice>
+            </div>
+        );
+    }
     const mm = Math.floor(remaining / 60_000);
     const ss = Math.floor((remaining % 60_000) / 1000)
         .toString()

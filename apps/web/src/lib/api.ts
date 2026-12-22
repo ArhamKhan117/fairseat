@@ -18,7 +18,8 @@ export class ApiError extends Error {
     }
 }
 
-type RequestOptions = { method?: 'GET' | 'POST'; body?: unknown; timeoutMs?: number; reviveBigInts?: boolean };
+/** `code` is a staff or organiser access code, sent as a bearer token. */
+type RequestOptions = { method?: 'GET' | 'POST'; body?: unknown; timeoutMs?: number; reviveBigInts?: boolean; code?: string };
 
 async function request<T>(service: ServiceName, base: string, path: string, opts: RequestOptions = {}): Promise<T> {
     const controller = new AbortController();
@@ -27,7 +28,7 @@ async function request<T>(service: ServiceName, base: string, path: string, opts
     try {
         res = await fetch(`${base}${path}`, {
             method: opts.method ?? 'GET',
-            headers: opts.body === undefined ? undefined : { 'content-type': 'application/json' },
+            headers: { ...(opts.body === undefined ? {} : { 'content-type': 'application/json' }), ...(opts.code ? { authorization: `Bearer ${opts.code}` } : {}) },
             body: opts.body === undefined ? undefined : JSON.stringify(opts.body, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)),
             signal: controller.signal,
         });
@@ -160,7 +161,16 @@ export type DropListing = { dropId: string; terms: Terms; chain: unknown; stats:
 
 export type DoorChallenge = { challenge: string; statements: unknown; registry: string };
 
-export type Admission = { admitted: true; event: string; tier: string; ticketNo: string; tx: string };
+export type Admission = { admitted: true; event: string; tier: string; ticketNo: string; tx?: string | null };
+
+/** One staff link as the organiser sees it; the access code itself is shown only once, when the link is made. */
+export type StaffLink = { id: string; eventId: string; label: string; created: string; expires: string; admitted: number };
+
+/** What a staffed door knows about its event at one seller. `waiting` admissions are decided but not on chain yet. */
+export type DoorEvent = { event: Terms['event'] | null; drops: string[]; gate: string; expires: string; sold: number; admitted: number; waiting: number };
+
+/** What a phone shows about its own ticket. */
+export type PhoneTicket = { registry: string; dropId: string; ticketNo: string; tier: string; event: Terms['event']; state: string; admittedAt: string | null };
 
 /** What the door learns about a challenge: still waiting, or the box office's verdict (also when the fan's agent submitted directly). */
 export type DoorResult = { pending: true } | Admission | { admitted: false; error: string; message: string };
@@ -181,7 +191,14 @@ function sellerClient(service: ServiceName, base: string) {
         doorResult: (challenge: string) => request<DoorResult>(service, base, `/door/results/${encodeURIComponent(challenge)}`, { timeoutMs: 8_000 }),
         registerDrop: (dropId: string, terms: Terms) =>
             request<{ dropId: string; termsHash: string }>(service, base, '/drops', { method: 'POST', body: { dropId, terms }, timeoutMs: 60_000 }),
-        doorChallenge: (dropId: string) => request<DoorChallenge>(service, base, '/challenges', { method: 'POST', body: { purpose: 'door', dropId } }),
+        doorChallenge: (dropId: string, code: string) => request<DoorChallenge>(service, base, '/challenges', { method: 'POST', body: { purpose: 'door', dropId }, code }),
+        doorEvent: (code: string) => request<DoorEvent>(service, base, '/door/event', { code, timeoutMs: 30_000 }),
+        scan: (pass: string, code: string) => request<Admission>(service, base, '/door/scan', { method: 'POST', body: { pass }, code, timeoutMs: 20_000 }),
+        phoneTicket: (device: string) => request<PhoneTicket>(service, base, `/phone/${device}`),
+        organiserSession: (message: string, signature: unknown) => request<{ code: string; expires: string }>(service, base, '/organiser/session', { method: 'POST', body: { message, signature } }),
+        staff: (code: string) => request<StaffLink[]>(service, base, '/staff', { code }),
+        inviteStaff: (code: string, eventId: string, label: string) => request<StaffLink & { code: string }>(service, base, '/staff', { method: 'POST', body: { eventId, label }, code }),
+        withdrawStaff: (code: string, id: string) => request<{ revoked: string }>(service, base, `/staff/${encodeURIComponent(id)}/revoke`, { method: 'POST', body: {}, code }),
         doorVerify: (dropId: string, challenge: string, presentation: string) =>
             request<Admission>(service, base, '/door/verify', { method: 'POST', body: { dropId, challenge, presentation }, timeoutMs: 180_000 }),
     };
@@ -193,6 +210,9 @@ export const boxOffice = sellerClient('box office', config.boxOfficeUrl);
 
 /** The organiser's second seller, which runs follow-on drops for seats a drop left unsold. */
 export const lastCall = sellerClient('last-call seller', config.lastCallUrl);
+
+/** The sellers by the letter a ticket pass or a staff link names them with. */
+export const sellerByCode = { b: boxOffice, l: lastCall } as const;
 
 /**
  * A drop from whichever seller lists it, with that seller's client. `known` (from a feed already loaded) goes straight

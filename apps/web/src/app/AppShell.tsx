@@ -51,7 +51,7 @@ function routeMeta(pathname: string): { crumbs: [string, string]; title: string 
         case 'organiser':
             return { crumbs: ['Organiser', 'Console'], title: 'Organiser console' };
         case 'door':
-            return { crumbs: ['Organiser', 'Door'], title: seg[1] ? `Door check, drop ${seg[1]}` : 'Door check' };
+            return { crumbs: ['Organiser', 'Door'], title: seg[1] ? `Door, drop ${seg[1]}` : 'Door check' };
         case 'reconcile':
             return { crumbs: ['Organiser', 'Payments'], title: seg[1] ? `Reconcile drop ${seg[1]}` : 'Reconcile' };
         case 'status':

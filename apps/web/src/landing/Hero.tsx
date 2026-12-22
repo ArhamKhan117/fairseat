@@ -126,7 +126,7 @@ export function Hero({ drops, health, loading, failed }: { drops: FeedDrop[]; he
                     {!health ? 'CHECKING SERVICES' : up === health.length ? 'ALL SERVICES NOMINAL' : `${up} OF ${health.length} SERVICES UP`}
                 </span>
                 <span className="l-hide-sm">CONTRACT &lt;{config.dropsContract?.index.toString() ?? '13274'},0&gt;</span>
-                <span className="l-hide-sm">FAIRSEAT v1.1 - CONCORDIUM TESTNET</span>
+                <span className="l-hide-sm">FAIRSEAT v1.2 - CONCORDIUM TESTNET</span>
                 <span>UTC {clock}</span>
             </div>
         </section>

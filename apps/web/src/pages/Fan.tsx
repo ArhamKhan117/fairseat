@@ -64,7 +64,7 @@ export function FanPage() {
                 <h1>Your entries and tickets</h1>
                 <p className="lead">See the drops your agents entered for you, your place in each draw, and your tickets.</p>
                 <p className="muted small">
-                    Your agent holds the ticket keys and presents them at the door. This page shows only what your own account signs for, and never anything about other
+                    Your agent holds the ticket keys. Before the match, ask it to put your ticket on your phone; staff scan it at the door. This page shows only what your own account signs for, and never anything about other
                     fans.
                 </p>
             </div>

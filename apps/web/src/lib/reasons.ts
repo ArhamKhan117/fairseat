@@ -48,6 +48,24 @@ const REASONS: Record<string, string> = {
     TICKET_PROOF_INVALID: 'The proof did not verify.',
     TICKET_BAD_PRESENTATION: 'This is not a readable ticket proof.',
 
+    // Door staff and phone tickets
+    STAFF_ONLY: 'This needs a staff link from the organiser. The link may have expired or been withdrawn.',
+    ORGANISER_SIGN_IN: 'Your organiser session has ended. Sign in again.',
+    NOT_THE_ORGANISER: 'This account is not the organiser of these drops. Switch the wallet to the organiser account.',
+    BAD_SIGN_IN: 'The sign-in message was not in the expected form or is older than five minutes. Sign again.',
+    BAD_LABEL: 'Use 1 to 40 letters, digits or simple punctuation for the name.',
+    LABEL_TAKEN: 'There is already a link with this name for this event. Withdraw it first, or use another name.',
+    UNKNOWN_EVENT: 'No drop for this event is listed here.',
+    EVENT_ENDED: 'This event is over.',
+    ALREADY_ADMITTED: 'This ticket was already used.',
+    WRONG_EVENT: 'This ticket is for another event.',
+    NOT_A_TICKET: 'This code is not a Fairseat ticket.',
+    PASS_EXPIRED: "This code is out of date. Ask the fan to show the live ticket page on their phone, not a picture of it.",
+    PASS_INVALID: 'This code was not made by a ticket phone.',
+    UNKNOWN_PHONE_TICKET: 'This phone ticket is not known here. Ask the fan to move the ticket to their phone again.',
+    PHONE_REPLACED: 'This ticket was moved to another phone. Only the latest phone works.',
+    UNKNOWN_TICKET: 'There is no such ticket in the drops contract.',
+
     // Draw service
     UNKNOWN_COMMITMENT: 'The draw service does not know this commitment.',
     COMMITMENT_MISMATCH: 'The drop on chain anchored a different draw commitment.',

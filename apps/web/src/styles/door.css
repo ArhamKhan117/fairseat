@@ -1,0 +1,387 @@
+/* The two full-screen phone pages: a fan's ticket and the staff scanner. Tokens come from base.css. */
+.gate {
+    min-height: 100vh;
+    min-height: 100svh;
+    display: flex;
+    flex-direction: column;
+    background: var(--canvas);
+    color: var(--ink);
+    font-family: var(--sans);
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.gate .icon {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+}
+.gate h1,
+.gate h2,
+.gate p,
+.gate dl,
+.gate dd {
+    margin: 0;
+}
+.gate-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 20px;
+}
+.gate-tag {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.gate-main {
+    width: 100%;
+    max-width: 420px;
+    margin: auto;
+    padding: 4px 16px 24px;
+    display: grid;
+    gap: 14px;
+}
+.gate-tabs {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+}
+.gate-tabs button {
+    min-height: 40px;
+    padding: 0 14px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--panel);
+    color: var(--ink-2);
+    font: 500 14px var(--mono);
+    white-space: nowrap;
+}
+.gate-tabs button[aria-pressed='true'] {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-ink);
+}
+.gate-ticket {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+}
+.gate-event {
+    padding: 20px 20px 16px;
+    display: grid;
+    gap: 6px;
+}
+.gate-event h1 {
+    font-size: 22px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+    font-weight: 650;
+    text-wrap: balance;
+}
+.gate-event p {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+.gate-code {
+    padding: 0 20px 18px;
+    display: grid;
+    gap: 12px;
+    text-align: center;
+}
+/* The code stays dark on white in both themes, with its quiet zone: that is what scanners read best. */
+.gate-qr {
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 20px;
+    aspect-ratio: 1;
+}
+.gate-qr svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+.gate-bar {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--sunk);
+    overflow: hidden;
+}
+.gate-bar span {
+    display: block;
+    height: 100%;
+    background: var(--ink);
+    transform-origin: left;
+}
+.gate-code p,
+.gate-note {
+    font-size: 14px;
+    line-height: 1.5;
+    color: var(--muted);
+}
+.gate-note {
+    text-wrap: balance;
+    text-align: center;
+    padding: 0 12px;
+}
+.gate-facts {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    border-top: 1px dashed var(--line-strong);
+}
+.gate-facts > div {
+    padding: 14px 20px;
+}
+.gate-facts > div + div {
+    border-left: 1px solid var(--line-2);
+}
+.gate-facts dt {
+    font-size: 12px;
+    color: var(--muted);
+}
+.gate-facts dd {
+    margin-top: 2px;
+    font: 500 15px var(--mono);
+}
+.gate-wait {
+    min-height: 260px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    color: var(--muted);
+}
+.gate-ended {
+    padding: 28px 24px 32px;
+    display: grid;
+    justify-items: center;
+    gap: 8px;
+    text-align: center;
+}
+.gate-badge {
+    width: 72px;
+    height: 72px;
+    margin-bottom: 8px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--sunk);
+    color: var(--ink-2);
+}
+.gate .gate-badge .icon {
+    width: 34px;
+    height: 34px;
+}
+.gate-ended.good .gate-badge {
+    background: var(--ok-bg);
+    color: var(--ok);
+}
+.gate-ended h2 {
+    font-size: 24px;
+    letter-spacing: -0.02em;
+}
+.gate-ended p {
+    text-wrap: balance;
+    color: var(--muted);
+    line-height: 1.5;
+}
+.gate-link {
+    min-height: 44px;
+    padding: 0 12px;
+    border: 0;
+    background: none;
+    color: var(--ink);
+    font: 500 14px var(--sans);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+.gate-empty {
+    margin: auto;
+    max-width: 380px;
+    padding: 24px 24px 64px;
+    display: grid;
+    justify-items: center;
+    gap: 10px;
+    text-align: center;
+}
+.gate .gate-empty > .icon {
+    width: 32px;
+    height: 32px;
+    color: var(--muted);
+}
+.gate-empty h1 {
+    font-size: 24px;
+    letter-spacing: -0.02em;
+}
+.gate-empty p {
+    color: var(--muted);
+    line-height: 1.55;
+}
+
+/* ---------- Scanner: always dark, so the camera and the verdict stand out ---------- */
+.gate.scan {
+    height: 100vh;
+    height: 100svh;
+    background: #0b0c0d;
+    color: #ededee;
+    overflow: hidden;
+}
+.scan-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 16px 20px 14px;
+}
+.scan-top h1 {
+    font-size: 18px;
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+}
+.scan-top p {
+    margin-top: 3px;
+    font-size: 13px;
+    color: #a3a6ad;
+}
+.scan-count {
+    text-align: right;
+    flex: 0 0 auto;
+}
+.scan-count b {
+    display: block;
+    font: 600 28px/1 var(--mono);
+    font-variant-numeric: tabular-nums;
+}
+.scan-count span {
+    font-size: 12px;
+    color: #a3a6ad;
+}
+.scan-main {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: grid;
+}
+.scan-view {
+    position: relative;
+    min-height: 0;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: #000;
+}
+.scan-view video {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.scan-frame {
+    position: relative;
+    width: min(72vw, 52vh, 420px);
+    aspect-ratio: 1;
+    border: 3px solid #fff;
+    border-radius: 22px;
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.45);
+}
+.scan-start {
+    margin: auto;
+    padding: 24px;
+    display: grid;
+    justify-items: center;
+    gap: 14px;
+    max-width: 340px;
+    text-align: center;
+    color: #a3a6ad;
+    line-height: 1.5;
+}
+.scan-go {
+    min-height: 56px;
+    padding: 0 26px;
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    border: 0;
+    border-radius: 12px;
+    background: #f2f2f3;
+    color: #0b0c0e;
+    font: 600 17px var(--sans);
+}
+.scan-checking {
+    position: absolute;
+    left: 50%;
+    bottom: 24px;
+    transform: translateX(-50%);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 12px 18px;
+    border-radius: 999px;
+    background: #f2f2f3;
+    color: #0b0c0e;
+    font-weight: 600;
+}
+.scan-verdict {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    border: 0;
+    color: #fff;
+    font-family: var(--sans);
+    text-align: center;
+}
+.scan-verdict.in {
+    background: #17663b;
+}
+.scan-verdict.out {
+    background: #a3201a;
+}
+.scan-verdict.unsure {
+    background: #7d5000;
+}
+.gate .scan-verdict .icon {
+    width: 104px;
+    height: 104px;
+}
+.scan-verdict strong {
+    font-size: 38px;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+}
+.scan-verdict span {
+    max-width: 320px;
+    font-size: 19px;
+    line-height: 1.4;
+}
+.scan-verdict small {
+    margin-top: 18px;
+    font-size: 14px;
+    opacity: 0.85;
+}
+.scan-foot {
+    padding: 14px 20px 18px;
+    text-align: center;
+    font-size: 14px;
+}
+.scan-foot a {
+    display: inline-block;
+    padding: 8px;
+    color: #d5d7db;
+    text-underline-offset: 3px;
+}
+.gate button:focus-visible,
+.gate a:focus-visible {
+    outline: 3px solid currentColor;
+    outline-offset: 3px;
+}

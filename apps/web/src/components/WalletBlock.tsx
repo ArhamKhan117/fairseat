@@ -27,7 +27,7 @@ export function WalletBlock({ purpose, expectedAccount, accountMatches, mobile =
                         )}
                     </div>
                     {(purpose || mobile) && (
-                        <span className="muted small">
+                        <span className="muted small" style={{ display: 'block', marginTop: 8 }}>
                             {purpose}
                             {mobile && `${purpose ? ' ' : ''}The mobile wallet connects over WalletConnect: scan the QR code, or on a phone, open the wallet from the link.`}
                         </span>

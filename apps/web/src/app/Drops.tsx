@@ -3,10 +3,12 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../components/Icon';
+import { StaffPanel } from '../components/StaffPanel';
 import { Empty, ErrorNotice, Loading, Pill } from '../components/ui';
 import type { FeedDrop } from '../lib/feed';
 import { formatAmount, formatDateTime, plural } from '../lib/format';
 import { dropPhase } from '../lib/normalise';
+import { staffAccess } from '../lib/staff';
 import { useTitle } from '../lib/useTitle';
 import { useFeed } from './AppShell';
 
@@ -103,35 +105,42 @@ export function DropsPage() {
     );
 }
 
-/** The door check starts from a drop; this lists the drops so door staff can pick theirs. */
+/** The door: the organiser's staff links, the scanner for staff, and the check by proof for fans without a phone ticket. */
 export function DoorIndexPage() {
     useTitle('Door check');
     const feed = useFeed();
-    const drops = (feed.data?.drops ?? []).filter((d) => d.chain.status === 'Drawn');
+    const access = staffAccess();
+    const drops = (feed.data?.drops ?? []).filter((d) => d.terms.event.id === access?.event && d.chain.status === 'Drawn');
     return (
         <div className="wrap narrow">
             <div className="page-head">
                 <p className="lead">
-                    Pick the drop at your door. The screen shows a fresh challenge as a QR code; the fan's agent answers with a proof of the ticket, and the screen shows
-                    the verdict without ever learning the fan's name.
+                    Fans show a code on their phone that changes every 15 seconds. Staff scan it with any phone camera and see at once whether the ticket is good. The screen never
+                    shows a name.
                 </p>
             </div>
-            <section className="ov-panel">
-                <div className="panel-head">
-                    <span className="panel-title">Drawn drops</span>
-                </div>
-                {feed.status === 'loading' && !feed.data && (
-                    <div style={{ padding: '0 18px' }}>
-                        <Loading />
+            {access && (
+                <section className="card stack">
+                    <h2>Your door</h2>
+                    <p className="muted small">This browser has a staff link for {drops[0]?.terms.event.name ?? access.event}.</p>
+                    <div className="row">
+                        <Link className="btn btn-primary" to="/scan">
+                            <Icon name="phone" /> Open the scanner
+                        </Link>
                     </div>
-                )}
-                {feed.data && drops.length === 0 && <Empty title="No drawn drops yet" icon="door" />}
-                <div className="drop-rows">
-                    {[...drops].reverse().map((d) => (
-                        <DropRow key={`${d.seller}-${d.id}`} d={d} to={`/door/${d.id}`} />
-                    ))}
-                </div>
-            </section>
+                    {drops.length > 0 && (
+                        <>
+                            <p className="muted small">No phone ticket? Check the fan's agent or wallet instead:</p>
+                            <div className="drop-rows">
+                                {[...drops].reverse().map((d) => (
+                                    <DropRow key={`${d.seller}-${d.id}`} d={d} to={`/door/${d.id}`} />
+                                ))}
+                            </div>
+                        </>
+                    )}
+                </section>
+            )}
+            <StaffPanel />
         </div>
     );
 }

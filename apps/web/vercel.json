@@ -4,6 +4,11 @@
   "outputDirectory": "dist",
   "redirects": [
     {
+      "source": "/fan-1.2.0.tgz",
+      "destination": "https://github.com/ArhamKhan117/fairseat/releases/download/v1.2.0/fairseat-fan-1.2.0.tgz",
+      "permanent": false
+    },
+    {
       "source": "/fan-1.1.0.tgz",
       "destination": "https://github.com/ArhamKhan117/fairseat/releases/download/v1.1.0/fairseat-fan-1.1.0.tgz",
       "permanent": false

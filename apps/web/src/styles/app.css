@@ -1482,6 +1482,57 @@ textarea {
     color: #fff;
 }
 
+/* ---------- Door staff ---------- */
+.staff-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto;
+    gap: 12px;
+    align-items: end;
+}
+.staff-made {
+    display: grid;
+    grid-template-columns: 168px minmax(0, 1fr);
+    gap: 16px;
+    align-items: start;
+    margin-top: 8px;
+}
+.staff-link {
+    max-height: 92px;
+    overflow: auto;
+}
+.staff-list {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    border-top: 1px solid var(--line);
+}
+.staff-list li {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 14px;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+}
+.staff-list li > div {
+    display: grid;
+}
+@media (max-width: 640px) {
+    .staff-form,
+    .staff-made {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .staff-made .qr-frame {
+        max-width: 220px;
+    }
+    .staff-list li {
+        grid-template-columns: minmax(0, 1fr) auto;
+    }
+    .staff-list li > span {
+        grid-row: 2;
+    }
+}
+
 /* ---------- Status ---------- */
 .service {
     display: grid;

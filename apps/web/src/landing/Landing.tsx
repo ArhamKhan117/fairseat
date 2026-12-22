@@ -211,7 +211,7 @@ const STEPS: { no: string; kicker: string; title: string; body: string; chain: s
         no: '06',
         kicker: 'Enter',
         title: 'A ticket that works once',
-        body: 'Each ticket is a CIS-4 credential, non-transferable on the registry. At the door the fan proves the event, tier and ticket number, never their name, and the ticket is revoked as admitted. Its key could still be handed over off the platform; returns at face value remove the platform route for touting.',
+        body: 'Each ticket is a CIS-4 credential, non-transferable on the registry. The fan shows it on their phone as a code that changes every 15 seconds; staff scan it, never see a name, and the ticket is revoked as admitted. Its key could still be handed over off the platform; returns at face value remove the platform route for touting.',
         chain: 'Revoked at admission',
         img: bridge,
     },
@@ -557,7 +557,7 @@ const SNIPPETS: Record<string, { label: string; lines: string[] }> = {
             'fairseat_status   request_fan_pass   collect_fan_pass',
             'find_drops        enter_drop         check_draw',
             'buy_tickets       show_tickets       return_ticket',
-            'door_proof',
+            'door_proof        ticket_to_phone    auto_mode',
         ],
     },
     a2a: {
