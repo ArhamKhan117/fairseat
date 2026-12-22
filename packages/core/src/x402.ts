@@ -21,6 +21,18 @@ export const PAYMENT_TOKEN = process.env.FAIRSEAT_TOKEN ?? 'EUDemo';
 /** One submitted payment as the facilitator saw it, so a payment can be found even when settle reports failure. */
 export type SubmittedPayment = { txHash: string; payer: string; nonce: string; at: string };
 
+/** Repeats a read that the public node sometimes drops; reading twice changes nothing. */
+async function again<T>(read: () => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt++) {
+        try {
+            return await read();
+        } catch (e) {
+            if (attempt === 4) throw e;
+            await new Promise((r) => setTimeout(r, 400 * attempt));
+        }
+    }
+}
+
 /** Our facilitator: verifies and settles exact-scheme payments; the sponsor account pays the CCD fee. */
 export function facilitatorApp(sponsorRole = 'sponsor') {
     const sponsor = signerFor(sponsorRole);
@@ -30,8 +42,16 @@ export function facilitatorApp(sponsorRole = 'sponsor') {
     const db = openDb('facilitator');
     db.exec('CREATE TABLE IF NOT EXISTS submitted (tx_hash TEXT PRIMARY KEY, payer TEXT NOT NULL, nonce TEXT NOT NULL, at TEXT NOT NULL)');
     // Wrap submit so every hash is journaled before the facilitator waits for finality.
+    // A read that fails for a moment must not turn a good payment away.
+    const decimals = new Map<string, number>(); // fixed when a token is created
     const signer = {
         ...base,
+        getAccountInfo: (address: string) => again(() => base.getAccountInfo(address)),
+        getTokenBalance: (address: string, tokenId: string) => again(() => base.getTokenBalance(address, tokenId)),
+        getTokenDecimals: async (tokenId: string) => {
+            if (!decimals.has(tokenId)) decimals.set(tokenId, await again(() => base.getTokenDecimals(tokenId)));
+            return decimals.get(tokenId)!;
+        },
         submitTransaction: async (tx: any) => {
             const hash = await base.submitTransaction(tx);
             const header = tx?.header ?? {};
