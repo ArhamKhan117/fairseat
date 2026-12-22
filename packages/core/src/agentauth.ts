@@ -3,7 +3,7 @@
 // the registry entry (`agent_of`) and runs the hosted badge check. A copied badge without the wallet key fails.
 import crypto from 'node:crypto';
 import { AccountAddress, signMessage, verifyMessageSignature } from '@concordium/web-sdk';
-import { grpc, isAlias } from './chain.js';
+import { grpc, isAlias, withNodeRetry } from './chain.js';
 import { checkBadge, mcp } from './registry.js';
 import { signerFor } from './tx.js';
 
@@ -104,7 +104,7 @@ export async function verifyAgentRequest(header: string | undefined, method: str
     if (rec.status !== 'Active') throw new AgentAuthError('AGENT_NOT_ACTIVE', `agent ${tokenId} is ${rec.status}`);
     const badge = await badgeValid(rec.badge);
     if (!badge.ok) throw new AgentAuthError('BADGE_INVALID', `badge ${rec.badge} failed: ${badge.failed.join(', ') || 'badge_valid false'}`);
-    const info = await grpc().getAccountInfo(AccountAddress.fromBase58(rec.wallet));
+    const info = await withNodeRetry(() => grpc().getAccountInfo(AccountAddress.fromBase58(rec.wallet)));
     const ok = await verifyMessageSignature(authMessage(tokenId, Number(ts), nonce, method, host, path, body), sig, info).catch(() => false);
     if (!ok) throw new AgentAuthError('WRONG_AGENT_KEY', `signature is not from agent ${tokenId}'s registered wallet for ${host}`);
     if (nonceStore.seen(key)) throw new AgentAuthError('REPLAYED_AGENT_SIGNATURE', 'agent signature was already used');
@@ -146,7 +146,7 @@ export async function verifySeller(expectedTokenId: number, challenge: string, p
     if (rec.status !== 'Active') throw new AgentAuthError('SELLER_NOT_ACTIVE', `seller agent is ${rec.status}`);
     const badge = await badgeValid(rec.badge);
     if (!badge.ok) throw new AgentAuthError('SELLER_BADGE_INVALID', `seller badge failed: ${badge.failed.join(', ')}`);
-    const info = await grpc().getAccountInfo(AccountAddress.fromBase58(rec.wallet));
+    const info = await withNodeRetry(() => grpc().getAccountInfo(AccountAddress.fromBase58(rec.wallet)));
     const ok = await verifyMessageSignature(sellerProofMessage(expectedTokenId, String(proof.host ?? ''), challenge), proof.signature, info).catch(() => false);
     if (!ok) throw new AgentAuthError('IMPOSTOR_SELLER', 'seller could not sign with the registered agent wallet');
     if (String(proof.host ?? '').toLowerCase() !== dialled) throw new AgentAuthError('RELAYED_SELLER_PROOF', `the proof names ${proof.host}, but we are talking to ${dialled}`);

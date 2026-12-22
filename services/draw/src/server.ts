@@ -5,7 +5,7 @@
 // It also keeps drawn drops moving: once a winner's buy window has passed, it lapses the unbought seats (anyone may), so they
 // go to the next fans in draw order; and if a reveal ever failed for an hour, it voids the drop so every refund is owed.
 import crypto from 'node:crypto';
-import { explorer, grpc, isAlias } from '@fairseat/core/chain';
+import { explorer, grpc, isAlias, withNodeRetry } from '@fairseat/core/chain';
 import { signerFor } from '@fairseat/core/tx';
 import { firstFinalizedBlockAfter } from '@fairseat/core/draw';
 
@@ -77,7 +77,7 @@ const LAPSES_PER_HOUR = Number(process.env.FAIRSEAT_LAPSES_PER_HOUR ?? 20);
 const LAPSE_FLOOR_CCD = Number(process.env.FAIRSEAT_LAPSE_FLOOR_CCD ?? 500);
 const lapseLog = new Map<string, number[]>();
 async function operatorCcd(d: any) {
-    return Number((await grpc().getAccountInfo(signerFor(operatorRole(d)).address)).accountAmount.microCcdAmount) / 1e6;
+    return Number((await withNodeRetry(() => grpc().getAccountInfo(signerFor(operatorRole(d)).address))).accountAmount.microCcdAmount) / 1e6;
 }
 
 async function lapseDue(dropId: string, d: any) {
@@ -131,20 +131,31 @@ async function rankInPages(dropId: string, d: any) {
     }
 }
 
+// When a drop next needs a look. The public node limits how fast we may read, so finished drops are left alone, open ones wait
+// for their close, and drawn ones are checked for lapses twice a minute.
+const nextLook = new Map<string, number>();
+const LAPSE_CHECK_MS = 30_000;
+const RECHECK_OPEN_MS = 10 * 60_000; // an open drop's times never change; this only notices a cancellation
+const isDue = (r: { drop_id: string }) => Date.now() >= (nextLook.get(r.drop_id) ?? 0);
+
 async function tick() {
     // Revealed drops: finish the ranking; drawn drops: lapse unbought allocations whose buy window has passed.
     const drawn = db.prepare('SELECT drop_id FROM commitments WHERE drop_id IS NOT NULL AND reveal_tx IS NOT NULL').all() as any[];
-    for (const row of drawn) {
+    for (const row of drawn.filter(isDue)) {
         try {
             const d: any = await drops.drop(row.drop_id);
             if (statusOf(d) === 'Drawing') await rankInPages(row.drop_id, d);
-            else if (statusOf(d) === 'Drawn') await lapseDue(row.drop_id, d);
+            else {
+                if (statusOf(d) === 'Drawn') await lapseDue(row.drop_id, d);
+                const over = statusOf(d) === 'Cancelled' || Date.now() >= Date.parse(d.event_ends);
+                nextLook.set(row.drop_id, over ? Infinity : Date.now() + LAPSE_CHECK_MS);
+            }
         } catch (e: any) {
             console.error(`drop ${row.drop_id}: lapse failed: ${e?.message ?? e}`);
         }
     }
     const pending = db.prepare('SELECT * FROM commitments WHERE drop_id IS NOT NULL AND reveal_tx IS NULL').all() as any[];
-    for (const row of pending) {
+    for (const row of pending.filter(isDue)) {
         try {
             const d: any = await drops.drop(row.drop_id);
             // Revealed on chain but not recorded here (the service stopped between the transaction and the write): carry on
@@ -154,9 +165,15 @@ async function tick() {
                 await rankInPages(row.drop_id, d);
                 continue;
             }
-            if (statusOf(d) !== 'Open') continue;
+            if (statusOf(d) !== 'Open') {
+                if (statusOf(d) === 'Cancelled') nextLook.set(row.drop_id, Infinity);
+                continue;
+            }
             const closes = Date.parse(d.entry_closes);
-            if (Date.now() < closes) continue;
+            if (Date.now() < closes) {
+                nextLook.set(row.drop_id, Math.min(closes, Date.now() + RECHECK_OPEN_MS));
+                continue;
+            }
             if (Date.now() >= closes + REVEAL_WINDOW_MS) {
                 // Too late to reveal: void it on chain (anyone may), which cancels the drop and owes every refund.
                 const tx = await drops.voidUnrevealed(operatorRole(d), row.drop_id, Number(d.valid_tickets ?? 0));

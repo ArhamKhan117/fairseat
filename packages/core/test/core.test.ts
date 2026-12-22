@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { AccountAddress } from '@concordium/web-sdk';
+import { Recent } from '../src/recent.js';
 
 process.env.FAIRSEAT_ORGANISER_SECRET ??= '11'.repeat(32);
 
@@ -253,5 +254,57 @@ describe('phone ticket pass', async () => {
         assert.equal(verifyText(holder.pk, m('other.test', now), sig), false);
         assert.equal(verifyText(holder.pk, m('box.test', now + 1), sig), false);
         assert.equal(verifyText(phone.pk, m('box.test', now), sig), false);
+    });
+});
+
+describe('shared chain reads', () => {
+    const tick = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+    it('reads once for everyone who asks at the same time, and again only when the value is old', async () => {
+        let reads = 0;
+        const r = new Recent(async (k) => (await tick(), `${k}${++reads}`));
+        assert.deepEqual(await Promise.all([r.get('a', 1_000), r.get('a', 1_000), r.glance('a', 1_000)]), ['a1', 'a1', 'a1']);
+        assert.equal(await r.get('a', 1_000), 'a1');
+        await tick();
+        assert.equal(await r.get('a', 0), 'a2');
+    });
+    it('shows the value it has while a newer one is read', async () => {
+        let reads = 0;
+        const r = new Recent(async () => (await tick(), ++reads));
+        await r.get('a', 0);
+        await tick();
+        assert.equal(await r.glance('a', 0), 1);
+        await tick(30);
+        assert.equal(await r.glance('a', 1_000), 2);
+    });
+    it('keeps the last good value when the node does not answer, but not for ever', async () => {
+        let down = false;
+        const r = new Recent(async () => {
+            if (down) throw new Error('HTTP status code 429');
+            return 'good';
+        }, 200);
+        await r.get('a', 0);
+        down = true;
+        await tick();
+        assert.equal(await r.get('a', 0), 'good');
+        await tick(250);
+        await assert.rejects(r.get('a', 0), /429/);
+        await assert.rejects(r.get('b', 0), /429/);
+    });
+    it('reads only a few values at once', async () => {
+        let now = 0;
+        let most = 0;
+        const r = new Recent(
+            async (k) => {
+                most = Math.max(most, ++now);
+                await tick();
+                now -= 1;
+                return k;
+            },
+            1_000,
+            3,
+        );
+        const keys = Array.from({ length: 20 }, (_, i) => String(i));
+        assert.deepEqual(await Promise.all(keys.map((k) => r.get(k, 0))), keys);
+        assert.equal(most, 3);
     });
 });

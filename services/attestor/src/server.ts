@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import { AccountAddress, CredentialRegistrationId, DataBlob, Transaction, TransactionExpiry, TransactionHash } from '@concordium/web-sdk';
 import { VerificationRequestV1 } from '@concordium/web-sdk/wasm';
 import { agentOf } from '@fairseat/core/agentauth';
-import { explorer, grpc, isAlias, jsonReplacer, taggedReplacer } from '@fairseat/core/chain';
+import { explorer, grpc, isAlias, jsonReplacer, taggedReplacer, withNodeRetry } from '@fairseat/core/chain';
 import { createApp, errorHandler, openDb, persistAgentNonces, Refusal, requireAgent } from '@fairseat/core/service';
 import { signerFor } from '@fairseat/core/tx';
 import { anchorEnrolmentRequest, fanKey, organiserSecret, revealedValues, verifyAndAnchor } from '@fairseat/core/v1';
@@ -179,7 +179,7 @@ app.post('/enrolments/:id/presentation', async (req, res) => {
     // Account proof: the proving account must own the agent. Identity proof (ID App): it cannot name an account, so the
     // owner binding rests on the mandate consent, which must be sent from the agent owner's account (checked at 3b).
     if (credId) {
-        const account = (await grpc().getAccountInfo(CredentialRegistrationId.fromHexString(credId))).accountAddress.address;
+        const account = (await withNodeRetry(() => grpc().getAccountInfo(CredentialRegistrationId.fromHexString(credId)))).accountAddress.address;
         if (!isAlias(account, e.owner)) throw new Refusal('NOT_AGENT_OWNER', `the proving account does not own agent ${e.agent_token}`, 403);
     }
     const proofKind = credId ? 'account' : 'identity';
@@ -200,7 +200,7 @@ app.post('/enrolments/:id/consent', async (req, res) => {
     const sender = AccountAddress.fromBase58(e.owner);
     const data = JSON.stringify({ fairseat: 'consent/v1', mandate: e.mandate_hash });
     const sponsor = signerFor('sponsor');
-    const { nonce } = await grpc().getNextAccountNonce(sender);
+    const { nonce } = await withNodeRetry(() => grpc().getNextAccountNonce(sender));
     const unsigned = Transaction.registerData({ data: new DataBlob(Uint8Array.from(Buffer.from(data)).buffer) })
         .addMetadata({ sender, nonce, expiry: TransactionExpiry.futureMinutes(10) })
         .addSponsor(sponsor.address)
@@ -218,7 +218,7 @@ app.post('/enrolments/:id/consent/confirm', async (req, res) => {
     // Wait at most two minutes for the fan's transaction; an unknown hash is refused instead of holding the request open.
     let st: any;
     for (const deadline = Date.now() + 120_000; ; await new Promise((r) => setTimeout(r, 3_000))) {
-        st = await grpc().getBlockItemStatus(TransactionHash.fromHexString(txHash)).catch(() => undefined);
+        st = await withNodeRetry(() => grpc().getBlockItemStatus(TransactionHash.fromHexString(txHash))).catch(() => undefined);
         if (st?.status === 'finalized' || Date.now() > deadline) break;
     }
     if (!st) throw new Refusal('UNKNOWN_TRANSACTION', 'the node does not know this transaction', 404);

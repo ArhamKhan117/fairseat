@@ -5,7 +5,7 @@ import { ed25519 } from '@noble/curves/ed25519';
 import { AccountAddress, TransactionHash, verifyMessageSignature } from '@concordium/web-sdk';
 import crypto from 'node:crypto';
 import { AGENT_HEADER, agentOf, signChallenge } from '@fairseat/core/agentauth';
-import { explorer, grpc, isAlias, jsonReplacer } from '@fairseat/core/chain';
+import { explorer, grpc, isAlias, jsonReplacer, withNodeRetry } from '@fairseat/core/chain';
 import { ContractRejected } from '@fairseat/core/contract';
 import { dropKey, DropsClient, DropsError, returnMessage, sha256Hex, TICKET_SCHEMA_URL, TICKET_TYPE, ticketIssuerKey } from '@fairseat/core/drops';
 import { type EntryEvidence, evidenceHash, evidenceRequestMessage, sealEvidence } from '@fairseat/core/evidence';
@@ -15,6 +15,7 @@ import { mandateRevoked } from '@fairseat/core/mandate';
 import { signerFor } from '@fairseat/core/tx';
 import { deployments, FANPASS_TYPE, fanPassRegistry, signCommitments, walletCredential } from '@fairseat/core/web3id';
 import { PAYMENT_TOKEN, PaymentGate, paymentMatches, readPayment } from '@fairseat/core/x402';
+import { Recent } from '@fairseat/core/recent';
 import { createDoor } from './door.js';
 
 const PORT = Number(process.env.BOX_OFFICE_PORT ?? 7102);
@@ -38,6 +39,14 @@ const ALLOWANCE_SHARED_MESSAGE =
     'this identity document already has an entry in this drop (one allowance per identity document per organiser, shared by all of its agents)';
 
 const drops = new DropsClient();
+/** What visitors see of a drop on chain; one read serves everyone who looks within a few seconds. */
+const dropOnChain = new Recent(async (id: string) => {
+    const [chain, stats] = await Promise.all([drops.drop(id), drops.stats(id)]);
+    return { chain, stats };
+});
+const LIST_AGE_MS = 10_000;
+const PAGE_AGE_MS = 2_000;
+const PAST_AGE_MS = 5 * 60_000; // events that are over hardly change
 const gate = new PaymentGate(FACILITATOR_URL);
 // One database per contract instance: drop and reservation ids restart at 0 in a new instance.
 const db = openDb(`${process.env.FAIRSEAT_BOX_OFFICE_DB ?? 'box-office'}-c${drops.address.index}`);
@@ -116,7 +125,7 @@ const revocationUnavailable = (e: Error): never => {
 async function checkMandate(agent: { tokenId: number; owner: string; wallet: string }, m: any, mandateHash: string, consentTx: string) {
     if (!m || sha256Hex(JSON.stringify(m)) !== mandateHash) throw new Refusal('MANDATE_HASH_MISMATCH', 'mandate does not match its hash');
     if (!/^[0-9a-f]{64}$/.test(String(consentTx))) throw new Refusal('NO_CONSENT', 'no consent transaction');
-    const st: any = await grpc().getBlockItemStatus(TransactionHash.fromHexString(consentTx));
+    const st: any = await withNodeRetry(() => grpc().getBlockItemStatus(TransactionHash.fromHexString(consentTx)));
     if (st.status !== 'finalized') throw new Refusal('CONSENT_NOT_FINAL', 'consent transaction is not finalized');
     const s = JSON.parse(JSON.stringify(st.outcome.summary, jsonReplacer));
     const data = String(s.dataRegistered?.data ?? JSON.stringify(s).match(/"data":"([0-9a-f]+)"/)?.[1] ?? '');
@@ -135,9 +144,13 @@ const door = createDoor({ db, drops, operator: OPERATOR, publicUrl: PUBLIC_URL, 
 const app = createApp([WEB_URL, ...(process.env.FAIRSEAT_CORS ?? '').split(',').filter(Boolean)], { trusted: door.isStaff });
 
 const MIN_OPERATOR_CCD = Number(process.env.FAIRSEAT_MIN_OPERATOR_CCD ?? 200);
+const operatorBalance = new Recent(async () => {
+    const info = await withNodeRetry(() => grpc().getAccountInfo(signerFor(OPERATOR).address));
+    return Number(info.accountAmount.microCcdAmount) / 1e6;
+});
 app.get('/health', async (_q, r) => {
     const operator = signerFor(OPERATOR).address;
-    const ccd = Number((await grpc().getAccountInfo(operator)).accountAmount.microCcdAmount) / 1e6;
+    const ccd = await operatorBalance.get('ccd', 30_000);
     r.json({
         ok: ccd >= MIN_OPERATOR_CCD,
         service: SELLER_NAME,
@@ -241,7 +254,7 @@ app.post('/drops/:id/unlist', async (req, res) => {
     if (prefix !== 'fairseat/unlist/v1' || msgDrop !== dropId || Math.abs(Date.now() - Number(ts)) > 5 * 60_000) {
         throw new Refusal('BAD_UNLIST_REQUEST', 'sign "fairseat/unlist/v1|<dropId>|<unix ms>" from the organiser account, within five minutes');
     }
-    const info = await grpc().getAccountInfo(AccountAddress.fromBase58(PAY_TO));
+    const info = await withNodeRetry(() => grpc().getAccountInfo(AccountAddress.fromBase58(PAY_TO)));
     if (!(await verifyMessageSignature(message, req.body?.signature, info).catch(() => false))) throw new Refusal('BAD_SIGNATURE', 'the signature is not from the organiser account', 401);
     db.prepare('DELETE FROM drops WHERE id = ?').run(dropId);
     db.prepare('INSERT OR IGNORE INTO unlisted (id, at) VALUES (?, ?)').run(dropId, new Date().toISOString());
@@ -252,14 +265,18 @@ app.get('/drops', async (_req, res) => {
     const rows = db.prepare('SELECT id, terms FROM drops ORDER BY CAST(id AS INTEGER)').all() as { id: string; terms: string }[];
     res.json(
         await Promise.all(
-            rows.map(async (r) => ({ dropId: r.id, terms: JSON.parse(r.terms), chain: await drops.drop(r.id).catch(() => null), stats: await drops.stats(r.id).catch(() => null) })),
+            rows.map(async (r) => {
+                const terms: Terms = JSON.parse(r.terms);
+                const seen = await dropOnChain.glance(r.id, Date.parse(terms.event.ends) < Date.now() ? PAST_AGE_MS : LIST_AGE_MS).catch(() => null);
+                return { dropId: r.id, terms, chain: seen?.chain ?? null, stats: seen?.stats ?? null };
+            }),
         ),
     );
 });
 
 app.get('/drops/:id', async (req, res) => {
     const terms = termsOf(req.params.id);
-    res.json({ dropId: req.params.id, terms, chain: await drops.drop(req.params.id), stats: await drops.stats(req.params.id) });
+    res.json({ dropId: req.params.id, terms, ...(await dropOnChain.get(req.params.id, PAGE_AGE_MS)) });
 });
 
 app.get('/drops/:id/order', async (req, res) => {
@@ -397,7 +414,7 @@ app.post('/drops/:id/evidence', async (req, res) => {
     const dropId = req.params.id;
     const ts = Number(req.body?.ts);
     if (!Number.isInteger(ts) || Math.abs(Date.now() - ts) > 5 * 60_000) throw new Refusal('EXPIRED_SIGNATURE', 'sign the request again', 401);
-    const info = await grpc().getAccountInfo(AccountAddress.fromBase58(PAY_TO));
+    const info = await withNodeRetry(() => grpc().getAccountInfo(AccountAddress.fromBase58(PAY_TO)));
     if (!(await verifyMessageSignature(evidenceRequestMessage(new URL(PUBLIC_URL).host, dropId, ts), req.body?.signature, info).catch(() => false))) {
         throw new Refusal('NOT_THE_ORGANISER', 'the signature is not from the organiser account', 401);
     }
@@ -714,7 +731,7 @@ app.post('/fans/view', async (req, res) => {
     if (prefix !== 'fairseat/fan-view/v1' || msgAccount !== account || Math.abs(Date.now() - Number(ts)) > 5 * 60_000) {
         throw new Refusal('BAD_VIEW_REQUEST', 'sign "fairseat/fan-view/v1|<account>|<unix ms>" from the account, within five minutes');
     }
-    const info = await grpc().getAccountInfo(AccountAddress.fromBase58(account));
+    const info = await withNodeRetry(() => grpc().getAccountInfo(AccountAddress.fromBase58(account)));
     if (!(await verifyMessageSignature(message, req.body?.signature, info).catch(() => false))) throw new Refusal('BAD_SIGNATURE', 'the signature is not from this account', 401);
     const entries = (db.prepare('SELECT drop_id, drop_key, agent_token, owner, quantity, enter_tx, mandate_hash FROM entries').all() as any[]).filter((e) => isAlias(e.owner, account));
     const out = [];

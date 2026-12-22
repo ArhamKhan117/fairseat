@@ -27,8 +27,8 @@ async function again<T>(read: () => Promise<T>): Promise<T> {
         try {
             return await read();
         } catch (e) {
-            if (attempt === 4) throw e;
-            await new Promise((r) => setTimeout(r, 400 * attempt));
+            if (attempt === 5) throw e;
+            await new Promise((r) => setTimeout(r, 500 * 2 ** (attempt - 1)));
         }
     }
 }

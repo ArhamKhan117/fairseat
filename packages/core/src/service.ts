@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import express from 'express';
 import type { NextFunction, Request, Response } from 'express';
 import { AgentAuthError, type AgentRecord, setNonceStore, verifyAgentRequest, AGENT_HEADER } from './agentauth.js';
-import { REPO_ROOT } from './chain.js';
+import { isTransient, REPO_ROOT } from './chain.js';
 import { ContractRejected } from './contract.js';
 
 export const DATA_DIR = process.env.FAIRSEAT_DATA ?? path.join(REPO_ROOT, 'internal', 'data');
@@ -110,6 +110,12 @@ export function errorHandler(service: string) {
         if (err?.type === 'entity.too.large') return res.status(413).json({ error: 'TOO_LARGE', message: 'the request body is too large' });
         if (err instanceof AgentAuthError) return res.status(401).json({ error: err.code, message: err.message });
         if (err instanceof ContractRejected) return res.status(409).json({ error: 'CONTRACT_REJECTED', message: err.message, details: err.reason });
+        // The public node was busy through every retry: nothing is wrong with the request, so say when to come back.
+        if (isTransient(err)) {
+            console.error(`[${service}] node busy: ${err.message}`);
+            res.setHeader('Retry-After', '15');
+            return res.status(503).json({ error: 'BUSY', message: 'the Concordium node is busy right now; try again in a moment' });
+        }
         console.error(`[${service}]`, err?.stack ?? err);
         res.status(500).json({ error: 'INTERNAL', message: String(err?.message ?? err) });
     };

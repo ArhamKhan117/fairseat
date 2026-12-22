@@ -8,11 +8,12 @@ import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Express, Request } from 'express';
 import { AccountAddress, verifyMessageSignature } from '@concordium/web-sdk';
-import { explorer, grpc, sleep } from '@fairseat/core/chain';
+import { explorer, grpc, sleep, withNodeRetry } from '@fairseat/core/chain';
 import { ContractRejected } from '@fairseat/core/contract';
 import { checkPass, organiserSessionMessage, parsePass, phoneTicketMessage, verifyText } from '@fairseat/core/doorpass';
 import type { DropsClient } from '@fairseat/core/drops';
 import { checkPresentation, doorStatements, PresentationRefused } from '@fairseat/core/presentations';
+import { Recent } from '@fairseat/core/recent';
 import { Refusal } from '@fairseat/core/service';
 import { TICKET_TYPE } from '@fairseat/core/drops';
 
@@ -143,16 +144,14 @@ CREATE TABLE IF NOT EXISTS door_results (challenge TEXT PRIMARY KEY, result TEXT
         for (const r of rows.filter((x) => !recording.has(x.holder)).slice(0, free)) void record(r.holder).then(drain);
     }
 
-    const counts = new Map<string, { at: number; sold: number }>();
+    const soldFor = new Recent(async (eventId) => {
+        const chain: any[] = await Promise.all(dropsOfEvent(eventId).map((d) => drops.drop(d.id)));
+        return chain.filter((d) => key(d.status) !== 'Cancelled').reduce((n, d) => n + Number(d.sold), 0);
+    });
     async function stats(eventId: string) {
-        let c = counts.get(eventId);
-        if (!c || Date.now() - c.at > 15_000) {
-            const chain: any[] = await Promise.all(dropsOfEvent(eventId).map((d) => drops.drop(d.id)));
-            c = { at: Date.now(), sold: chain.filter((d) => key(d.status) !== 'Cancelled').reduce((a, d) => a + Number(d.sold), 0) };
-            counts.set(eventId, c);
-        }
+        const sold = await soldFor.glance(eventId, 15_000);
         const a = db.prepare('SELECT COUNT(*) AS n, SUM(tx IS NULL AND error IS NULL) AS waiting FROM admissions WHERE event_id = ?').get(eventId) as any;
-        return { sold: Math.max(c.sold, Number(a.n)), admitted: Number(a.n), waiting: Number(a.waiting ?? 0) };
+        return { sold: Math.max(sold, Number(a.n)), admitted: Number(a.n), waiting: Number(a.waiting ?? 0) };
     }
 
     /* ---------- Routes ---------- */
@@ -165,7 +164,7 @@ CREATE TABLE IF NOT EXISTS door_results (challenge TEXT PRIMARY KEY, result TEXT
             if (message !== organiserSessionMessage(named, Number(ts)) || !named.includes(host) || Math.abs(Date.now() - Number(ts)) > SIGNED_WITHIN_MS) {
                 throw new Refusal('BAD_SIGN_IN', `sign "fairseat/organiser/v1|<seller hosts>|<unix ms>" naming ${host}, within five minutes`);
             }
-            const info = await grpc().getAccountInfo(AccountAddress.fromBase58(organiser));
+            const info = await withNodeRetry(() => grpc().getAccountInfo(AccountAddress.fromBase58(organiser)));
             if (!(await verifyMessageSignature(message, req.body?.signature, info).catch(() => false))) throw new Refusal('NOT_THE_ORGANISER', 'the signature is not from the organiser account', 401);
             const code = crypto.randomBytes(32).toString('base64url');
             for (const [k, until] of sessions) if (until < Date.now()) sessions.delete(k);

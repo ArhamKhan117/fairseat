@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { Express, Request, Response } from 'express';
 import { AccountAddress, verifyMessageSignature } from '@concordium/web-sdk';
-import { grpc, isAlias } from '@fairseat/core/chain';
+import { grpc, isAlias, withNodeRetry } from '@fairseat/core/chain';
 import { checkBadge, mcp } from '@fairseat/core/registry';
 import { Refusal } from '@fairseat/core/service';
 import { setupMessage, validAgentName, walletBindingSigned, walletNonce } from '@fairseat/core/setup';
@@ -129,7 +129,7 @@ export function mountSetup(app: Express, db: DatabaseSync, opts: { publicUrl: st
         if (!Number.isFinite(ts) || Math.abs(Date.now() - ts) > MAX_SKEW_MS) throw new Refusal('STALE_AGENT_SIGNATURE', 'the setup request is too old; check this computer\'s clock and try again', 401);
         let info;
         try {
-            info = await grpc().getAccountInfo(AccountAddress.fromBase58(wallet));
+            info = await withNodeRetry(() => grpc().getAccountInfo(AccountAddress.fromBase58(wallet)));
         } catch {
             throw new Refusal('UNKNOWN_ACCOUNT', 'that account is not on Concordium testnet', 404);
         }
@@ -151,7 +151,7 @@ export function mountSetup(app: Express, db: DatabaseSync, opts: { publicUrl: st
         expect(s, 'awaiting-owner', 'registering');
         const owner = String(req.body?.owner ?? '');
         try {
-            await grpc().getAccountInfo(AccountAddress.fromBase58(owner));
+            await withNodeRetry(() => grpc().getAccountInfo(AccountAddress.fromBase58(owner)));
         } catch {
             throw new Refusal('UNKNOWN_ACCOUNT', 'that account is not on Concordium testnet', 404);
         }
@@ -184,7 +184,7 @@ export function mountSetup(app: Express, db: DatabaseSync, opts: { publicUrl: st
         const deadlineMs = Number(req.body?.deadlineMs);
         if (!Number.isInteger(deadlineMs) || deadlineMs < Date.now() + 60_000 || deadlineMs > Date.now() + 60 * 60_000) throw new Refusal('BAD_DEADLINE', 'the deadline must be between 1 and 60 minutes ahead');
         const nonce = await walletNonce(s.token_id!);
-        const info: any = await grpc().getAccountInfo(AccountAddress.fromBase58(s.wallet));
+        const info: any = await withNodeRetry(() => grpc().getAccountInfo(AccountAddress.fromBase58(s.wallet)));
         const key = info.accountCredentials?.[0]?.value?.contents?.credentialPublicKeys?.keys?.[0]?.verifyKey;
         const signature = String(req.body?.signature ?? '');
         if (!walletBindingSigned({ tokenId: s.token_id!, owner: s.owner!, wallet: s.wallet, nonce, deadlineMs }, signature, String(key ?? ''))) {
