@@ -2,9 +2,10 @@
 // Fairseat fan agent, as one command.
 //   fairseat-fan setup     registers your own agent: you approve everything in your own Concordium wallet
 //   fairseat-fan           runs the MCP server for an AI assistant (what `claude mcp add` starts)
+//   fairseat-fan auto      enters draws and buys what it wins, by itself, until you stop it
+//   fairseat-fan phone     puts a ticket on your phone
 //   fairseat-fan whoami    shows which agent this computer runs
 // The agent's key and tickets live in ~/.fairseat (FAIRSEAT_HOME overrides it), readable by you only.
-import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,6 +16,7 @@ import { agentOf } from '@fairseat/core/agentauth';
 import { json } from '@fairseat/core/agentclient';
 import { explorer, isAlias, sleep } from '@fairseat/core/chain';
 import { parseAccountExport, setupMessage, signWalletBinding, validAgentName, walletNonce } from '@fairseat/core/setup';
+import { openOnScreen } from './open.js';
 import testnet from '../../../deployments/testnet.json' with { type: 'json' };
 
 const HOME = process.env.FAIRSEAT_HOME ?? path.join(os.homedir(), '.fairseat');
@@ -46,15 +48,6 @@ async function ask(question: string): Promise<string> {
     }
 }
 
-function openBrowser(url: string) {
-    const [cmd, ...args] = process.platform === 'darwin' ? ['open', url] : process.platform === 'win32' ? ['cmd', '/c', 'start', '', url] : ['xdg-open', url];
-    try {
-        spawn(cmd!, args, { stdio: 'ignore', detached: true }).on('error', () => undefined).unref();
-    } catch {
-        // no browser here: the link is printed
-    }
-}
-
 async function setup(argv: string[]) {
     const { values } = parseArgs({ args: argv, options: { 'key-file': { type: 'string' }, name: { type: 'string' }, owner: { type: 'string' }, 'no-open': { type: 'boolean' }, replace: { type: 'boolean' } } });
     const existing = read<Config>(CONFIG_FILE);
@@ -83,7 +76,7 @@ async function setup(argv: string[]) {
     const view = async (id: string) => json(await fetch(`${services.attestor}/setups/${id}`));
     let s = await post('/setups', { name, wallet: address, ts, signature });
     say('', `Agent account: ${address}`, 'Open this page and approve three steps with your own account:', '', `  ${s.url}`, '', 'Waiting for your wallet...');
-    if (!values['no-open']) openBrowser(s.url);
+    if (!values['no-open']) openOnScreen(s.url);
 
     const until = Date.now() + 60 * 60_000;
     let ownerConfirmed = false;
@@ -140,7 +133,8 @@ async function setup(argv: string[]) {
     );
 }
 
-async function serve() {
+/** Hands this computer's agent to the code that acts for the fan; it reads its identity from the environment. */
+function loadAgent() {
     const key = read<{ address: string; keyHex: string }>(KEY_FILE);
     const config = read<Config>(CONFIG_FILE);
     if (!key || !config) {
@@ -152,6 +146,7 @@ async function serve() {
         FAIRSEAT_KEY_FAN: `${key.address}:${key.keyHex}`,
         FAIRSEAT_AGENT_TOKEN: String(config.tokenId),
         FAIRSEAT_AGENT_DIR: HOME,
+        FAIRSEAT_WEB_URL: process.env.FAIRSEAT_WEB_URL ?? testnet.services.web,
         FAIRSEAT_ATTESTOR_URL: services.attestor,
         FAIRSEAT_BOX_OFFICE_URL: services.boxOffice,
         FAIRSEAT_LAST_CALL_URL: services.lastCall,
@@ -159,19 +154,65 @@ async function serve() {
         FAIRSEAT_LAST_CALL_TOKEN: process.env.FAIRSEAT_LAST_CALL_TOKEN ?? String(testnet.agents.lastCall.token),
         FAIRSEAT_DROPS_CONTRACT: process.env.FAIRSEAT_DROPS_CONTRACT ?? testnet.drops.index,
     });
-    await import('./server.js');
+}
+
+async function auto(argv: string[]) {
+    const { values } = parseArgs({ args: argv, options: { event: { type: 'string', multiple: true }, any: { type: 'boolean' }, tickets: { type: 'string' }, 'max-price': { type: 'string' }, off: { type: 'boolean' } } });
+    loadAgent();
+    const { autoLoop, autoRules, autoStatus, setAuto, setNoteListener, stopAuto } = await import('./auto.js');
+    const { alone } = await import('./fan.js');
+    if (values.off) return say((await alone(() => setAuto({ on: false }))).content[0]!.text), process.exit(0);
+    let events = values.any ? ['*'] : values.event;
+    let quantity = values.tickets ? Number(values.tickets) : undefined;
+    let maxPriceEur = values['max-price'] ? Number(values['max-price']) : undefined;
+    const before = autoRules();
+    if (!before) {
+        // First time: the fan sets the rules here, in their own terminal.
+        events ??= (await ask('Which events? Paste event ids separated by commas, or type any: ')).split(',').map((x) => x.trim()).filter(Boolean).map((x) => (x.toLowerCase() === 'any' ? '*' : x));
+        quantity ??= Number(await ask('How many tickets per event? '));
+        maxPriceEur ??= Number(await ask('Highest price per ticket, in euros? '));
+    }
+    for (const [name, n] of [['tickets', quantity], ['max-price', maxPriceEur]] as const) if (n !== undefined && !(n > 0)) throw new Error(`${name} must be a number above zero`);
+    if (quantity !== undefined && !Number.isInteger(quantity)) throw new Error('tickets must be a whole number');
+    const r = await alone(() => setAuto({ on: true, events, quantity, maxPriceEur }));
+    if (r.isError) throw new Error(r.content[0]!.text);
+    say(...autoStatus(), '', 'Watching the sellers. Leave this window open; press Ctrl+C to stop.', '');
+    setNoteListener((line) => say(`${new Date().toLocaleTimeString()}  ${line}`));
+    const stop = () => (say('Stopping...'), void stopAuto().finally(() => process.exit(0)));
+    process.once('SIGINT', stop).once('SIGTERM', stop);
+    await autoLoop();
+}
+
+async function phone(argv: string[]) {
+    if (!argv[0]) throw new Error('name the ticket, for example: fairseat-fan phone 25-1');
+    loadAgent();
+    const { alone } = await import('./fan.js');
+    const { clearPages, SHOWN_FOR_MS, ticketToPhone } = await import('./phone.js');
+    const r = await alone(() => ticketToPhone({ ticketNo: argv[0]! }));
+    if (r.isError) throw new Error(r.content[0]!.text);
+    say(r.content[0]!.text, '', 'Press Ctrl+C once the ticket is on the phone.');
+    const done = () => (clearPages(), process.exit(0));
+    process.on('SIGINT', done).on('SIGTERM', done);
+    await sleep(SHOWN_FOR_MS);
+    done();
 }
 
 const [cmd, ...rest] = process.argv.slice(2);
 const run = async () => {
-    if (cmd === undefined || cmd === 'serve') return serve();
+    if (cmd === undefined || cmd === 'serve') return loadAgent(), void (await import('./server.js'));
+    if (cmd === 'auto') return auto(rest);
+    if (cmd === 'phone') return phone(rest);
     if (cmd === 'setup') return setup(rest).then(() => process.exit(0));
     if (cmd === 'whoami') {
         const c = read<Config>(CONFIG_FILE);
         say(c ? `Agent ${c.tokenId} "${c.name}"\n  agent account ${c.wallet}\n  owner         ${c.owner}\n  files         ${HOME}` : 'No agent on this computer yet.');
         return process.exit(0);
     }
-    say('Usage: fairseat-fan [setup | serve | whoami]', '  setup options: --key-file <file> --name <name> --owner <your account> --no-open --replace');
+    say(
+        'Usage: fairseat-fan [setup | serve | auto | phone <ticket> | whoami]',
+        '  setup options: --key-file <file> --name <name> --owner <your account> --no-open --replace',
+        '  auto options:  --event <id> (repeat for more) or --any, --tickets <n>, --max-price <euros>, --off',
+    );
     process.exit(cmd === 'help' || cmd === '--help' ? 0 : 1);
 };
 run().catch((e) => {

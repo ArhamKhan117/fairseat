@@ -57,6 +57,9 @@ importers:
       esbuild:
         specifier: 0.28.2
         version: 0.28.2
+      jsqr:
+        specifier: 1.4.0
+        version: 1.4.0
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -81,9 +84,16 @@ importers:
       '@noble/curves':
         specifier: 1.9.7
         version: 1.9.7
+      qrcode:
+        specifier: 1.5.4
+        version: 1.5.4
       zod:
         specifier: 4.6.7
         version: 4.6.7
+    devDependencies:
+      '@types/qrcode':
+        specifier: 1.5.6
+        version: 1.5.6
 
   apps/web:
     dependencies:
@@ -114,6 +124,9 @@ importers:
       buffer:
         specifier: 6.0.3
         version: 6.0.3
+      jsqr:
+        specifier: 1.4.0
+        version: 1.4.0
       qrcode:
         specifier: 1.5.4
         version: 1.5.4
@@ -1360,6 +1373,9 @@ packages:
 
   json-schema-typed@8.0.2:
     resolution: {integrity: sha512-fQhoXdcvc3V28x7C7BMs4P5+kNlgUURe2jmUT1T//oBRMDrqy1QPelJimwZGo7Hg9VPV3EQV5Bnq4hbFy2vetA==}
+
+  jsqr@1.4.0:
+    resolution: {integrity: sha512-dxLob7q65Xg2DvstYkRpkYtmKm2sPJ9oFhrhmudT1dZvNFFTlroai3AWSpLey/w5vMcLBXRgOJsbXpdN9HzU/A==}
 
   keyvaluestorage-interface@1.0.0:
     resolution: {integrity: sha512-8t6Q3TclQ4uZynJY9IGr2+SsIGwK9JHcO6ootkHCGA0CrQCRy+VkouYNO2xicET6b9al7QKzpebNow+gkpCL8g==}
@@ -3349,6 +3365,8 @@ snapshots:
   json-schema-traverse@1.0.0: {}
 
   json-schema-typed@8.0.2: {}
+
+  jsqr@1.4.0: {}
 
   keyvaluestorage-interface@1.0.0: {}
 
